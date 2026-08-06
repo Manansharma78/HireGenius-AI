@@ -5,7 +5,28 @@ import { Briefcase, CalendarDays, Sparkles, TrendingUp } from "lucide-react";
 
 export default function DashboardPreview() {
   return (
-    <div className="relative w-full max-w-xl overflow-hidden rounded-[28px] border border-white/30 bg-white/80 shadow-[0_30px_80px_rgba(59,130,246,0.20)] backdrop-blur-2xl">
+    <div
+      className="
+    group
+    relative
+    w-full
+    max-w-xl
+    overflow-hidden
+    rounded-[32px]
+    border
+    border-white/40
+    bg-white/70
+    backdrop-blur-3xl
+    shadow-[0_35px_100px_rgba(37,99,235,0.18)]
+    transition-all
+    duration-500
+    hover:-translate-y-2
+    hover:scale-[1.02]
+    hover:shadow-[0_45px_120px_rgba(59,130,246,0.28)]
+  "
+    >
+      {/* Gradient Border Glow */}
+      <div className="absolute inset-0 rounded-[32px] bg-gradient-to-br from-blue-500/10 via-transparent to-cyan-400/10 pointer-events-none" />
       {/* Browser Header */}
       <div className="flex items-center justify-between border-b border-slate-200/70 px-6 py-4">
         <div className="flex items-center gap-2">
@@ -21,7 +42,7 @@ export default function DashboardPreview() {
         </span>
       </div>
 
-      <div className="space-y-6 p-6">
+      <div className="relative z-10 space-y-6 p-6">
         {/* Welcome */}
         <div>
           <h3 className="text-xl font-bold text-slate-900">Welcome Back 👋</h3>
