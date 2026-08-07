@@ -3,6 +3,7 @@ import Student from "../models/Student";
 import bcrypt from "bcrypt";
 import validator from "validator";
 import generateToken from "../utils/generateToken";
+import { AuthRequest } from "../middleware/auth.middleware";
 
 export const registerStudent = async (req: Request, res: Response) => {
   try {
@@ -157,4 +158,40 @@ export const loginStudent = async (req: Request, res: Response) => {
       message: "Internal Server Error",
     });
   }
+};
+export const getStudentProfile = async (req: AuthRequest, res: Response) => {
+  try {
+    const student = await Student.findById(req.studentId).select("-password");
+
+    if (!student) {
+      return res.status(404).json({
+        success: false,
+        message: "Student not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      student,
+    });
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }
+};
+
+export const logoutStudent = async (req: Request, res: Response) => {
+  res.cookie("token", "", {
+    httpOnly: true,
+    expires: new Date(0),
+  });
+
+  return res.status(200).json({
+    success: true,
+    message: "Logout successful",
+  });
 };

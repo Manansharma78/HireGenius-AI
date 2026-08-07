@@ -5,3 +5,6 @@ export const registerStudent = (data: any) =>
 
 export const loginStudent = (data: any) =>
   api.post("/auth/login/student", data);
+
+export const getStudentProfile = () => api.get("/auth/me");
+export const logoutStudent = () => api.post("/auth/logout");
