@@ -3,14 +3,35 @@
 import { motion } from "framer-motion";
 import { GraduationCap, CheckCircle, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { loginStudent } from "@/lib/auth";
 
 export default function LoginForm() {
+   const router = useRouter();
+
+   const [formData, setFormData] = useState({
+     email: "",
+     password: "",
+   });
+   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+     e.preventDefault();
+
+     try {
+       const response = await loginStudent(formData);
+
+       alert(response.data.message);
+
+       router.push("/student/dashboard");
+     } catch (error: any) {
+       alert(error.response?.data?.message || "Login Failed");
+     }
+   };
   const [showPassword, setShowPassword] = useState(false);
+
 
   return (
     <section className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50">
       <div className="mx-auto flex min-h-screen max-w-7xl items-center px-6 py-20">
-
         {/* LEFT */}
 
         <motion.div
@@ -20,7 +41,6 @@ export default function LoginForm() {
           className="hidden flex-1 lg:block"
         >
           <div className="max-w-lg">
-
             <div className="mb-8 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-r from-blue-600 to-cyan-500 text-white">
               <GraduationCap size={42} />
             </div>
@@ -34,7 +54,8 @@ export default function LoginForm() {
             </h1>
 
             <p className="mt-6 text-xl leading-8 text-slate-600">
-              Sign in to access your AI-powered recruitment dashboard and continue your career journey.
+              Sign in to access your AI-powered recruitment dashboard and
+              continue your career journey.
             </p>
 
             <div className="mt-10 space-y-5">
@@ -44,7 +65,6 @@ export default function LoginForm() {
               <Benefit text="Track Applications" />
               <Benefit text="Career Dashboard" />
             </div>
-
           </div>
         </motion.div>
 
@@ -57,89 +77,93 @@ export default function LoginForm() {
           className="flex flex-1 justify-center"
         >
           <div className="w-full max-w-xl rounded-3xl bg-white p-10 shadow-2xl">
-
-            <h2 className="text-3xl font-bold text-slate-900">
-              Sign In
-            </h2>
+            <h2 className="text-3xl font-bold text-slate-900">Sign In</h2>
 
             <p className="mt-2 text-slate-500">
               Welcome back! Please login to continue.
             </p>
 
-            <form className="mt-10 space-y-5">
+            <form onSubmit={handleSubmit} className="mt-10 space-y-5">
+              <input
+                type="email"
+                placeholder="📧 Email Address"
+                value={formData.email}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    email: e.target.value,
+                  })
+                }
+                className="w-full rounded-2xl border border-slate-300 px-5 py-4 outline-none transition focus:border-blue-600"
+              />
+
+              <div className="relative">
                 <input
-  type="email"
-  placeholder="📧 Email Address"
-  className="w-full rounded-2xl border border-slate-300 px-5 py-4 outline-none transition focus:border-blue-600"
-/>
+                  type={showPassword ? "text" : "password"}
+                  placeholder="🔒 Password"
+                  value={formData.password}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      password: e.target.value,
+                    })
+                  }
+                  className="w-full rounded-2xl border border-slate-300 px-5 py-4 pr-12 outline-none transition focus:border-blue-600"
+                />
 
-<div className="relative">
-  <input
-    type={showPassword ? "text" : "password"}
-    placeholder="🔒 Password"
-    className="w-full rounded-2xl border border-slate-300 px-5 py-4 pr-12 outline-none transition focus:border-blue-600"
-  />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-blue-600"
+                >
+                  {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                </button>
+              </div>
 
-  <button
-    type="button"
-    onClick={() => setShowPassword(!showPassword)}
-    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-blue-600"
-  >
-    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-  </button>
-</div>
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 text-sm text-slate-600">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-slate-300"
+                  />
+                  Remember Me
+                </label>
 
-<div className="flex items-center justify-between">
+                <a
+                  href="/forgot-password"
+                  className="text-sm font-semibold text-blue-600 hover:underline"
+                >
+                  Forgot Password?
+                </a>
+              </div>
 
-  <label className="flex items-center gap-2 text-sm text-slate-600">
-    <input
-      type="checkbox"
-      className="h-4 w-4 rounded border-slate-300"
-    />
-    Remember Me
-  </label>
+              <button
+                type="submit"
+                className="w-full rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-500 py-4 font-semibold text-white transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] hover:shadow-xl"
+              >
+                Sign In
+              </button>
+            </form>
 
-  <a
-    href="/forgot-password"
-    className="text-sm font-semibold text-blue-600 hover:underline"
-  >
-    Forgot Password?
-  </a>
+            <div className="my-8 flex items-center">
+              <div className="h-px flex-1 bg-slate-300"></div>
 
-</div>
+              <span className="mx-4 text-sm text-slate-500">OR</span>
 
-<button
-  type="submit"
-  className="w-full rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-500 py-4 font-semibold text-white transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] hover:shadow-xl"
->
-  Sign In
-</button>
+              <div className="h-px flex-1 bg-slate-300"></div>
+            </div>
 
-</form>
-
-<div className="my-8 flex items-center">
-  <div className="h-px flex-1 bg-slate-300"></div>
-
-  <span className="mx-4 text-sm text-slate-500">
-    OR
-  </span>
-
-  <div className="h-px flex-1 bg-slate-300"></div>
-</div>
-
-<p className="text-center text-slate-500">
-  Don't have an account?{" "}
-  <a
-    href="/register"
-    className="font-semibold text-blue-600 hover:underline"
-  >
-    Create Account
-  </a>
-</p>
-
+            <p className="text-center text-slate-500">
+              Don't have an account?{" "}
+              <a
+                href="/register"
+                className="font-semibold text-blue-600 hover:underline"
+              >
+                Create Account
+              </a>
+            </p>
           </div>
         </motion.div>
-
       </div>
     </section>
   );
