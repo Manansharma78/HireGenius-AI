@@ -1,15 +1,18 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@xyflow/react/dist/style.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
+
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -18,27 +21,37 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+
   --color-destructive: var(--destructive);
+
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
+
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
+
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
+
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
+
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -48,74 +61,109 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* =========================================================
+   ROOT THEME
+========================================================= */
+
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
+
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
+
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
+
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
+
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
+
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
+
   --destructive: oklch(0.577 0.245 27.325);
+
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
+
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
+
   --radius: 0.625rem;
+
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
+
   --sidebar-primary: oklch(0.205 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
+
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
+
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
 }
 
 .dark {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
+
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
+
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
+
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.205 0 0);
+
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
+
   --muted: oklch(0.269 0 0);
   --muted-foreground: oklch(0.708 0 0);
+
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
+
   --destructive: oklch(0.704 0.191 22.216);
+
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
+
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
+
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
+
   --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.985 0 0);
+
   --sidebar-accent: oklch(0.269 0 0);
   --sidebar-accent-foreground: oklch(0.985 0 0);
+
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
 }
+
+/* =========================================================
+   BASE
+========================================================= */
 
 @layer base {
   * {
@@ -124,17 +172,961 @@
 
   html {
     @apply font-sans;
+    scroll-behavior: smooth !important;
   }
 
   body {
     @apply bg-background text-foreground;
+    overflow-x: hidden;
+  }
+
+  button,
+  a,
+  select,
+  textarea,
+  input {
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
-/* Smooth Scrolling */
+/* =========================================================
+   GLOBAL SCROLL
+========================================================= */
 
 html,
 body {
   scroll-behavior: smooth !important;
+}
+
+/* =========================================================
+   HIREGENIUS PREMIUM DESIGN SYSTEM
+========================================================= */
+
+.hg-glass {
+  background: rgba(255, 255, 255, 0.72);
+
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+
+  border: 1px solid rgba(255, 255, 255, 0.7);
+
+  box-shadow:
+    0 10px 40px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.dark .hg-glass {
+  background: rgba(15, 23, 42, 0.72);
+
+  border-color: rgba(255, 255, 255, 0.08);
+
+  box-shadow:
+    0 10px 40px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* =========================================================
+   3D CARDS
+========================================================= */
+
+.hg-3d-card {
+  position: relative;
+
+  transform-style: preserve-3d;
+
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s ease;
+}
+
+.hg-3d-card:hover {
+  transform:
+    perspective(1000px)
+    translateY(-6px)
+    rotateX(1deg)
+    rotateY(-1deg);
+
+  box-shadow:
+    0 20px 50px rgba(15, 23, 42, 0.12),
+    0 8px 20px rgba(37, 99, 235, 0.08);
+}
+
+.dark .hg-3d-card:hover {
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.4),
+    0 8px 25px rgba(59, 130, 246, 0.12);
+}
+
+/* =========================================================
+   AI GLOW
+========================================================= */
+
+.hg-glow {
+  position: relative;
+}
+
+.hg-glow::before {
+  content: "";
+
+  position: absolute;
+  inset: -2px;
+
+  z-index: -1;
+
+  border-radius: inherit;
+
+  background: linear-gradient(
+    135deg,
+    rgba(37, 99, 235, 0.35),
+    rgba(6, 182, 212, 0.25),
+    rgba(139, 92, 246, 0.25)
+  );
+
+  filter: blur(18px);
+
+  opacity: 0;
+
+  transition: opacity 0.4s ease;
+}
+
+.hg-glow:hover::before {
+  opacity: 1;
+}
+
+/* =========================================================
+   ANIMATED GRADIENT
+========================================================= */
+
+.hg-gradient {
+  background: linear-gradient(
+    120deg,
+    #2563eb,
+    #4f46e5,
+    #06b6d4,
+    #7c3aed,
+    #2563eb
+  );
+
+  background-size: 300% 300%;
+
+  animation:
+    hg-gradient
+    8s ease infinite;
+}
+
+@keyframes hg-gradient {
+  0% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+/* =========================================================
+   FLOATING ORBS
+========================================================= */
+
+.hg-orb {
+  position: absolute;
+
+  border-radius: 9999px;
+
+  pointer-events: none;
+
+  filter: blur(70px);
+
+  opacity: 0.25;
+
+  animation:
+    hg-float
+    8s ease-in-out infinite;
+}
+
+@keyframes hg-float {
+  0%,
+  100% {
+    transform:
+      translate3d(0, 0, 0)
+      scale(1);
+  }
+
+  50% {
+    transform:
+      translate3d(0, -25px, 0)
+      scale(1.08);
+  }
+}
+
+/* =========================================================
+   SHIMMER
+========================================================= */
+
+.hg-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(226, 232, 240, 0.7) 25%,
+    rgba(248, 250, 252, 1) 50%,
+    rgba(226, 232, 240, 0.7) 75%
+  );
+
+  background-size: 200% 100%;
+
+  animation:
+    hg-shimmer
+    1.6s linear infinite;
+}
+
+.dark .hg-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(30, 41, 59, 0.7) 25%,
+    rgba(51, 65, 85, 1) 50%,
+    rgba(30, 41, 59, 0.7) 75%
+  );
+
+  background-size: 200% 100%;
+}
+
+@keyframes hg-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* =========================================================
+   INTERACTIVE
+========================================================= */
+
+.hg-interactive {
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    background-color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.hg-interactive:hover {
+  transform: translateY(-2px);
+}
+
+/* =========================================================
+   TEXT GRADIENT
+========================================================= */
+
+.hg-gradient-text {
+  background: linear-gradient(
+    90deg,
+    #2563eb,
+    #4f46e5,
+    #06b6d4
+  );
+
+  -webkit-background-clip: text;
+  background-clip: text;
+
+  color: transparent;
+}
+
+/* =========================================================
+   FOCUS
+========================================================= */
+
+.hg-focus {
+  outline: none;
+
+  transition:
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.hg-focus:focus-visible {
+  border-color:
+    rgba(37, 99, 235, 0.6);
+
+  box-shadow:
+    0 0 0 4px
+      rgba(37, 99, 235, 0.1),
+    0 0 25px
+      rgba(37, 99, 235, 0.08);
+}
+
+/* =========================================================
+   SELECTION
+========================================================= */
+
+::selection {
+  background: rgba(37, 99, 235, 0.2);
+  color: inherit;
+}
+
+/* =========================================================
+   SCROLLBAR
+========================================================= */
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(37, 99, 235, 0.55);
+}
+
+/* =========================================================
+   ROADMAP AI LOADING
+========================================================= */
+
+@keyframes roadmapLoading {
+  0% {
+    transform: translateX(-120%);
+  }
+
+  50% {
+    transform: translateX(120%);
+  }
+
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.animate-roadmap-loading {
+  animation:
+    roadmapLoading
+    1.5s
+    ease-in-out
+    infinite;
+}
+
+/* =========================================================
+   ROADMAP PULSE
+========================================================= */
+
+@keyframes roadmapNodePulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0
+        rgba(37, 99, 235, 0.25);
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 14px
+        rgba(37, 99, 235, 0);
+  }
+}
+
+.hg-roadmap-current {
+  animation:
+    roadmapNodePulse
+    2s
+    ease-in-out
+    infinite;
+}
+
+/* =========================================================
+   ROADMAP EDGE FLOW
+========================================================= */
+
+@keyframes roadmapEdgeFlow {
+  from {
+    stroke-dashoffset: 24;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.hg-roadmap-edge-active {
+  stroke-dasharray: 8 8;
+
+  animation:
+    roadmapEdgeFlow
+    1s
+    linear
+    infinite;
+}
+
+/* =========================================================
+   ROADMAP NODE ENTRANCE
+========================================================= */
+
+@keyframes roadmapNodeEnter {
+  from {
+    opacity: 0;
+
+    transform:
+      translateY(18px)
+      scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+
+    transform:
+      translateY(0)
+      scale(1);
+  }
+}
+
+.hg-roadmap-node-enter {
+  animation:
+    roadmapNodeEnter
+    0.55s
+    cubic-bezier(
+      0.22,
+      1,
+      0.36,
+      1
+    )
+    both;
+}
+
+/* =========================================================
+   ROADMAP DESTINATION PULSE
+========================================================= */
+
+@keyframes roadmapDestinationPulse {
+  0%,
+  100% {
+    transform: scale(1);
+
+    box-shadow:
+      0 0 0 0
+        rgba(6, 182, 212, 0.25);
+  }
+
+  50% {
+    transform: scale(1.04);
+
+    box-shadow:
+      0 0 0 18px
+        rgba(6, 182, 212, 0);
+  }
+}
+
+.hg-roadmap-destination {
+  animation:
+    roadmapDestinationPulse
+    2.5s
+    ease-in-out
+    infinite;
+}
+
+/* =========================================================
+   ROADMAP CANVAS
+========================================================= */
+
+.hg-roadmap-canvas {
+  position: relative;
+
+  width: 100%;
+  height: 100%;
+
+  overflow: hidden;
+
+  touch-action: none;
+
+  user-select: none;
+
+  background:
+    radial-gradient(
+      circle at 50% 40%,
+      rgba(37, 99, 235, 0.06),
+      transparent 35%
+    ),
+    #f8fafc;
+}
+
+.dark .hg-roadmap-canvas {
+  background:
+    radial-gradient(
+      circle at 50% 40%,
+      rgba(37, 99, 235, 0.08),
+      transparent 35%
+    ),
+    #020617;
+}
+
+/* =========================================================
+   ROADMAP GRID
+========================================================= */
+
+.hg-roadmap-grid {
+  position: absolute;
+
+  inset: 0;
+
+  pointer-events: none;
+
+  background-image:
+    linear-gradient(
+      to right,
+      rgba(148, 163, 184, 0.11)
+        1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      rgba(148, 163, 184, 0.11)
+        1px,
+      transparent 1px
+    );
+
+  background-size:
+    40px 40px;
+
+  mask-image:
+    radial-gradient(
+      ellipse at center,
+      black 35%,
+      transparent 85%
+    );
+}
+
+.dark .hg-roadmap-grid {
+  background-image:
+    linear-gradient(
+      to right,
+      rgba(148, 163, 184, 0.08)
+        1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      rgba(148, 163, 184, 0.08)
+        1px,
+      transparent 1px
+    );
+}
+
+/* =========================================================
+   ROADMAP NODE
+========================================================= */
+
+.hg-roadmap-node {
+  position: absolute;
+
+  transform-style: preserve-3d;
+
+  transition:
+    transform 0.35s
+      cubic-bezier(
+        0.22,
+        1,
+        0.36,
+        1
+      ),
+    box-shadow 0.35s ease,
+    opacity 0.3s ease;
+}
+
+.hg-roadmap-node:hover {
+  z-index: 50;
+
+  transform:
+    translateY(-8px)
+    scale(1.035);
+}
+
+/* =========================================================
+   ROADMAP NODE GLOW
+========================================================= */
+
+.hg-roadmap-node-current {
+  position: relative;
+}
+
+.hg-roadmap-node-current::before {
+  content: "";
+
+  position: absolute;
+
+  inset: -8px;
+
+  border-radius: 28px;
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(37, 99, 235, 0.22),
+      rgba(6, 182, 212, 0.16)
+    );
+
+  filter: blur(14px);
+
+  z-index: -1;
+
+  animation:
+    roadmapNodeGlow
+    2.5s
+    ease-in-out
+    infinite;
+}
+
+@keyframes roadmapNodeGlow {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.98);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+/* =========================================================
+   ROADMAP EDGE
+========================================================= */
+
+.hg-roadmap-edge {
+  fill: none;
+
+  stroke-linecap: round;
+
+  stroke-linejoin: round;
+
+  transition:
+    stroke 0.3s ease,
+    stroke-width 0.3s ease,
+    opacity 0.3s ease;
+}
+
+/* =========================================================
+   ROADMAP EDGE ACTIVE
+========================================================= */
+
+.hg-roadmap-edge-active {
+  stroke:
+    url("#roadmapGradient");
+
+  stroke-width: 3;
+
+  stroke-dasharray: 9 9;
+
+  animation:
+    roadmapEdgeFlow
+    1.2s
+    linear
+    infinite;
+
+  filter:
+    drop-shadow(
+      0 0 5px
+      rgba(37, 99, 235, 0.3)
+    );
+}
+
+/* =========================================================
+   ROADMAP EDGE INACTIVE
+========================================================= */
+
+.hg-roadmap-edge-inactive {
+  stroke:
+    rgba(148, 163, 184, 0.32);
+
+  stroke-width: 2;
+
+  opacity: 0.8;
+}
+
+/* =========================================================
+   ROADMAP MINI MAP
+========================================================= */
+
+.hg-roadmap-minimap {
+  background:
+    rgba(255, 255, 255, 0.82);
+
+  backdrop-filter: blur(16px);
+
+  -webkit-backdrop-filter: blur(16px);
+
+  border:
+    1px solid
+    rgba(226, 232, 240, 0.8);
+
+  box-shadow:
+    0 15px 35px
+    rgba(15, 23, 42, 0.1);
+}
+
+.dark .hg-roadmap-minimap {
+  background:
+    rgba(15, 23, 42, 0.82);
+
+  border-color:
+    rgba(255, 255, 255, 0.08);
+
+  box-shadow:
+    0 15px 35px
+    rgba(0, 0, 0, 0.35);
+}
+
+/* =========================================================
+   ROADMAP DRAWER
+========================================================= */
+
+.hg-roadmap-drawer {
+  animation:
+    roadmapDrawerEnter
+    0.4s
+    cubic-bezier(
+      0.22,
+      1,
+      0.36,
+      1
+    );
+}
+
+@keyframes roadmapDrawerEnter {
+  from {
+    opacity: 0;
+
+    transform:
+      translateX(100%);
+  }
+
+  to {
+    opacity: 1;
+
+    transform:
+      translateX(0);
+  }
+}
+
+/* =========================================================
+   ROADMAP FULLSCREEN
+========================================================= */
+
+.hg-roadmap-fullscreen {
+  position: fixed;
+
+  inset: 0;
+
+  z-index: 999;
+
+  width: 100vw;
+
+  height: 100vh;
+
+  overflow: hidden;
+
+  background:
+    #f8fafc;
+}
+
+.dark .hg-roadmap-fullscreen {
+  background:
+    #020617;
+}
+
+/* =========================================================
+   REACT FLOW
+========================================================= */
+
+.hg-roadmap {
+  width: 100%;
+  height: 100%;
+}
+
+.hg-roadmap .react-flow__node {
+  cursor: pointer;
+}
+
+.hg-roadmap .react-flow__handle {
+  width: 8px;
+  height: 8px;
+
+  border: 2px solid white;
+
+  background:
+    #2563eb;
+}
+
+.hg-roadmap
+  .react-flow__edge-path {
+  stroke:
+    #94a3b8;
+
+  stroke-width:
+    2.5;
+}
+
+.hg-roadmap
+  .react-flow__edge.animated
+  .react-flow__edge-path {
+  stroke:
+    #2563eb;
+
+  stroke-width:
+    3;
+}
+
+.hg-roadmap
+  .react-flow__controls {
+  overflow: hidden;
+
+  border:
+    1px solid
+    #e2e8f0;
+
+  border-radius:
+    14px;
+
+  box-shadow:
+    0 12px 30px
+    rgba(15, 23, 42, 0.1);
+}
+
+.hg-roadmap
+  .react-flow__controls-button {
+  width: 38px;
+
+  height: 38px;
+
+  border: 0;
+
+  border-bottom:
+    1px solid
+    #e2e8f0;
+
+  background:
+    white;
+}
+
+.hg-roadmap
+  .react-flow__controls-button:hover {
+  background:
+    #eff6ff;
+}
+
+.hg-roadmap
+  .react-flow__minimap {
+  overflow: hidden;
+
+  border:
+    1px solid
+    #e2e8f0;
+
+  border-radius:
+    18px;
+
+  box-shadow:
+    0 15px 35px
+    rgba(15, 23, 42, 0.1);
+}
+
+.hg-roadmap
+  .react-flow__attribution {
+  display: none;
+}
+
+/* =========================================================
+   DARK REACT FLOW
+========================================================= */
+
+.dark
+  .hg-roadmap
+  .react-flow__controls {
+  border-color:
+    rgba(255, 255, 255, 0.1);
+
+  background:
+    #0f172a;
+
+  box-shadow:
+    0 15px 35px
+    rgba(0, 0, 0, 0.35);
+}
+
+.dark
+  .hg-roadmap
+  .react-flow__controls-button {
+  border-color:
+    rgba(255, 255, 255, 0.08);
+
+  background:
+    #0f172a;
+
+  color:
+    #cbd5e1;
+}
+
+.dark
+  .hg-roadmap
+  .react-flow__controls-button:hover {
+  background:
+    #1e293b;
+}
+
+.dark
+  .hg-roadmap
+  .react-flow__minimap {
+  border-color:
+    rgba(255, 255, 255, 0.08);
+
+  background:
+    #0f172a;
+
+  box-shadow:
+    0 15px 35px
+    rgba(0, 0, 0, 0.35);
+}
+
+/* =========================================================
+   RESPONSIVE ROADMAP
+========================================================= */
+
+@media (max-width: 768px) {
+  .hg-roadmap-node {
+    transform-origin:
+      center center;
+  }
+
+  .hg-roadmap-node:hover {
+    transform:
+      translateY(-4px)
+      scale(1.015);
+  }
+
+  .hg-roadmap-canvas {
+    min-height: 650px;
+  }
+}
+
+/* =========================================================
+   REDUCED MOTION
+========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
 }
 
