@@ -53,13 +53,9 @@ export interface RoadmapEdge {
 export interface GeneratedRoadmap {
   title: string;
   description: string;
-
   mode: RoadmapMode;
-
   target: string;
-
   nodes: RoadmapNode[];
-
   edges: RoadmapEdge[];
 }
 
@@ -218,15 +214,15 @@ Example:
 
 JavaScript
    ↓
- ┌─┴─────────┐
- ↓           ↓
+  ┌─┴─────────┐
+  ↓           ↓
 React       Node.js
- ↓           ↓
+  ↓           ↓
 Next.js    Express
- └────┬──────┘
-      ↓
+  └────┬──────┘
+       ↓
 Full Stack Project
-      ↓
+       ↓
 Interview
 
 Do NOT force this exact example.
@@ -563,63 +559,211 @@ The graph MUST represent actual prerequisite relationships.
 `;
 
   /* =======================================================
-     REQUEST
+     GEMINI REQUEST
+     MODEL FALLBACK + RETRY
   ======================================================= */
 
-  const controller = new AbortController();
+  /*
+   * The configured model is tried first.
+   *
+   * If it returns a temporary 503/429/500/502/504,
+   * we retry it and then automatically move to another
+   * supported model.
+   */
 
-  const timeout = setTimeout(() => {
-    controller.abort();
-  }, 90000);
+  const models = [
+    MODEL,
+    "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash",
+  ].filter((model, index, array) => array.indexOf(model) === index);
+
+  const maxRetriesPerModel = 2;
+
+  let response: Response | null = null;
+  let responseText = "";
+  let successfulModel = "";
 
   try {
-    const url =
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent` +
-      `?key=${encodeURIComponent(apiKey)}`;
+    for (const model of models) {
+      console.log(`🌐 Trying Gemini model: ${model}`);
 
-    console.log("🌐 Gemini model:", MODEL);
+      let modelSucceeded = false;
 
-    const response = await fetch(url, {
-      method: "POST",
+      for (let attempt = 0; attempt <= maxRetriesPerModel; attempt++) {
+        const controller = new AbortController();
 
-      headers: {
-        "Content-Type": "application/json",
-      },
+        const timeout = setTimeout(() => {
+          controller.abort();
+        }, 90000);
 
-      body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
+        try {
+          console.log(
+            `🤖 ${model} attempt ${attempt + 1}/${maxRetriesPerModel + 1}`,
+          );
 
-            parts: [
-              {
-                text: prompt,
+          const url =
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent` +
+            `?key=${encodeURIComponent(apiKey)}`;
+
+          response = await fetch(url, {
+            method: "POST",
+
+            headers: {
+              "Content-Type": "application/json",
+            },
+
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: "user",
+
+                  parts: [
+                    {
+                      text: prompt,
+                    },
+                  ],
+                },
+              ],
+
+              generationConfig: {
+                maxOutputTokens: 12000,
+
+                responseMimeType: "application/json",
               },
-            ],
-          },
-        ],
+            }),
 
-        generationConfig: {
-          temperature: 0.25,
+            signal: controller.signal,
+          });
 
-          maxOutputTokens: 12000,
+          responseText = await response.text();
 
-          responseMimeType: "application/json",
-        },
-      }),
+          /* ================================================
+             SUCCESS
+          ================================================= */
 
-      signal: controller.signal,
-    });
+          if (response.ok) {
+            successfulModel = model;
+            modelSucceeded = true;
 
-    clearTimeout(timeout);
+            console.log(`✅ Gemini request successful using ${model}`);
 
-    const responseText = await response.text();
+            break;
+          }
 
-    if (!response.ok) {
-      console.error("❌ Gemini HTTP error:", response.status, responseText);
+          /* ================================================
+             ERROR
+          ================================================= */
 
-      throw new Error(`Gemini API error ${response.status}: ${responseText}`);
+          console.error(
+            `❌ Gemini ${model} HTTP ${response.status}:`,
+            responseText,
+          );
+
+          /*
+           * Temporary errors that are safe to retry.
+           */
+
+          const retryable =
+            response.status === 429 ||
+            response.status === 500 ||
+            response.status === 502 ||
+            response.status === 503 ||
+            response.status === 504;
+
+          /*
+           * Permanent error.
+           */
+          if (!retryable) {
+            throw new Error(
+              `Gemini API error ${response.status}: ${responseText}`,
+            );
+          }
+
+          /*
+           * Retry the current model.
+           */
+
+          if (attempt < maxRetriesPerModel) {
+            const delay =
+              Math.min(1000 * 2 ** attempt, 8000) +
+              Math.floor(Math.random() * 500);
+
+            console.log(
+              `⏳ ${model} temporarily unavailable. Retrying in ${delay}ms...`,
+            );
+
+            await new Promise((resolve) => setTimeout(resolve, delay));
+
+            continue;
+          }
+
+          /*
+           * Current model exhausted.
+           * Move to next model.
+           */
+
+          console.log(
+            `⚠️ ${model} unavailable after ${maxRetriesPerModel + 1} attempts.`,
+          );
+
+          console.log(`🔄 Moving to next Gemini model...`);
+        } catch (error: any) {
+          /*
+           * REQUEST TIMEOUT
+           */
+
+          if (error?.name === "AbortError") {
+            console.error(`⏱️ ${model} request timed out`);
+
+            if (attempt < maxRetriesPerModel) {
+              console.log(`⏳ Retrying ${model}...`);
+
+              continue;
+            }
+
+            console.log(`⚠️ ${model} timed out. Trying next model...`);
+
+            break;
+          }
+
+          /*
+           * Other errors should be propagated.
+           */
+
+          throw error;
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
+
+      /*
+       * This model succeeded.
+       * Stop fallback process.
+       */
+
+      if (modelSucceeded) {
+        break;
+      }
     }
+
+    /* =====================================================
+       NO MODEL AVAILABLE
+    ===================================================== */
+
+    if (!response || !response.ok || !successfulModel) {
+      throw new Error(
+        "All Gemini roadmap models are currently unavailable. Please try again in a moment.",
+      );
+    }
+
+    console.log(`🎯 Roadmap generated using: ${successfulModel}`);
+
+    /* =====================================================
+       PARSE GEMINI API RESPONSE
+    ===================================================== */
 
     let geminiData: any;
 
@@ -627,6 +771,8 @@ The graph MUST represent actual prerequisite relationships.
       geminiData = JSON.parse(responseText);
     } catch {
       console.error("❌ Gemini API returned non-JSON");
+
+      console.error(responseText);
 
       throw new Error("Gemini returned an invalid API response");
     }
@@ -648,7 +794,7 @@ The graph MUST represent actual prerequisite relationships.
     console.log("✅ Gemini response received");
 
     /* =====================================================
-       PARSE JSON
+       PARSE ROADMAP JSON
     ===================================================== */
 
     const cleanedText = cleanJsonText(text);
@@ -657,7 +803,7 @@ The graph MUST represent actual prerequisite relationships.
 
     try {
       rawRoadmap = JSON.parse(cleanedText);
-    } catch (error) {
+    } catch {
       console.error("❌ Gemini returned invalid roadmap JSON:");
 
       console.error(cleanedText);
@@ -901,7 +1047,7 @@ The graph MUST represent actual prerequisite relationships.
        ENSURE AT LEAST ONE START NODE
     ===================================================== */
 
-    const startNodes = nodes.filter((node) => node.prerequisites.length === 0);
+    let startNodes = nodes.filter((node) => node.prerequisites.length === 0);
 
     if (nodes.length > 0 && startNodes.length === 0) {
       /*
@@ -938,6 +1084,8 @@ The graph MUST represent actual prerequisite relationships.
           }
         }
       }
+
+      startNodes = nodes.filter((node) => node.prerequisites.length === 0);
     }
 
     /* =====================================================
@@ -987,10 +1135,8 @@ The graph MUST represent actual prerequisite relationships.
 
     return roadmap;
   } catch (error: any) {
-    clearTimeout(timeout);
-
     if (error?.name === "AbortError") {
-      throw new Error("AI roadmap generation timed out after 90 seconds");
+      throw new Error("AI roadmap generation timed out");
     }
 
     console.error("❌ Roadmap service error:", error?.message || error);
