@@ -9,3 +9,4 @@ const router = Router();
 router.get("/analyze", protectStudent, analyzeStudentResume);
 
 export default router;
+

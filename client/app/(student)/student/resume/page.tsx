@@ -25,6 +25,32 @@ import ProjectsForm from "@/components/resume/ProjectsForm";
 import CertificationsForm from "@/components/resume/CertificationForm";
 import AchievementsForm from "@/components/resume/AchievementsForm";
 
+type EducationItem = {
+  institution?: string;
+  degree?: string;
+  fieldOfStudy?: string;
+};
+
+type ExperienceItem = {
+  company?: string;
+  jobTitle?: string;
+};
+
+type ProjectItem = {
+  name?: string;
+  description?: string;
+};
+
+type CertificationItem = {
+  name?: string;
+  organization?: string;
+};
+
+type AchievementItem = {
+  title?: string;
+  organization?: string;
+};
+
 type ResumeData = {
   personalInfo?: {
     fullName?: string;
@@ -38,7 +64,7 @@ type ResumeData = {
     summary?: string;
   };
 
-  education?: any[];
+  education?: EducationItem[];
 
   skills?: {
     technical?: string[];
@@ -46,10 +72,10 @@ type ResumeData = {
     tools?: string[];
   };
 
-  experience?: any[];
-  projects?: any[];
-  certifications?: any[];
-  achievements?: any[];
+  experience?: ExperienceItem[];
+  projects?: ProjectItem[];
+  certifications?: CertificationItem[];
+  achievements?: AchievementItem[];
 
   aiAnalysis?: {
     resumeScore: number;
@@ -71,56 +97,6 @@ export default function ResumeBuilderPage() {
   const [analyzing, setAnalyzing] = useState(false);
 
   const [analysisError, setAnalysisError] = useState("");
-
-  /* =====================================================
-     FETCH RESUME
-  ===================================================== */
-
-  const fetchResume = async () => {
-    try {
-      setLoading(true);
-
-      console.log("FETCHING RESUME...");
-
-      const response = await getResume();
-
-      console.log("FULL RESUME RESPONSE:", response.data);
-
-      /*
-       * Support the normal backend response:
-       *
-       * {
-       *   success: true,
-       *   resume: {...}
-       * }
-       *
-       * Also safely handle a direct resume object.
-       */
-
-      const loadedResume =
-        response.data?.resume ??
-        response.data?.data?.resume ??
-        response.data?.data ??
-        null;
-
-      console.log("LOADED RESUME:", loadedResume);
-
-      setResume(loadedResume);
-    } catch (error) {
-      console.error("FAILED TO LOAD RESUME:", error);
-
-      setResume(null);
-    } finally {
-      /*
-       * VERY IMPORTANT:
-       * Always stop the loading state.
-       */
-
-      setLoading(false);
-
-      console.log("RESUME LOADING FINISHED");
-    }
-  };
 
   /* =====================================================
      AI RESUME ANALYSIS
@@ -145,16 +121,27 @@ export default function ResumeBuilderPage() {
       } else {
         throw new Error("No analysis returned from server");
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const apiError = error as {
+        code?: string;
+        message?: string;
+        response?: {
+          data?: {
+            message?: string;
+          };
+        };
+      };
+
       console.error(
         "AI ANALYSIS FAILED:",
-        error?.response?.data || error?.message || error,
+        apiError.response?.data || apiError.message || error,
       );
 
       setAnalysisError(
-        error?.code === "ECONNABORTED"
+        apiError.code === "ECONNABORTED"
           ? "AI analysis took too long. Please try again."
-          : error?.response?.data?.message ||
+          : apiError.response?.data?.message ||
+              apiError.message ||
               "Unable to analyze your resume. Please try again.",
       );
     } finally {
@@ -167,7 +154,58 @@ export default function ResumeBuilderPage() {
   ===================================================== */
 
   useEffect(() => {
-    fetchResume();
+    let isMounted = true;
+
+    const fetchResume = async () => {
+      try {
+        console.log("FETCHING RESUME...");
+
+        const response = await getResume();
+
+        console.log("FULL RESUME RESPONSE:", response.data);
+
+        /*
+         * Support the normal backend response:
+         *
+         * {
+         *   success: true,
+         *   resume: {...}
+         * }
+         *
+         * Also safely handle a direct resume object.
+         */
+
+        const loadedResume =
+          response.data?.resume ??
+          response.data?.data?.resume ??
+          response.data?.data ??
+          null;
+
+        console.log("LOADED RESUME:", loadedResume);
+
+        if (isMounted) {
+          setResume(loadedResume);
+        }
+      } catch (error: unknown) {
+        console.error("FAILED TO LOAD RESUME:", error);
+
+        if (isMounted) {
+          setResume(null);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+
+        console.log("RESUME LOADING FINISHED");
+      }
+    };
+
+    void fetchResume();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   /* =====================================================
