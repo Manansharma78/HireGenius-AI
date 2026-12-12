@@ -99,7 +99,7 @@ export default function RoleSelection() {
             </div>
 
             <Link
-              href="/register/recruiter"
+              href="/recruiter/register"
               className="mt-10 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 py-4 font-semibold text-white transition hover:scale-[1.02]"
             >
               Continue as Recruiter
