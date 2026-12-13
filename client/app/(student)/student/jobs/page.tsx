@@ -14,6 +14,9 @@ import {
   X,
   Clock,
   RefreshCw,
+  FileText,
+  Upload,
+  Trash2,
 } from "lucide-react";
 
 type Job = {
@@ -37,6 +40,7 @@ type Application = {
   _id: string;
   jobId: string | { _id: string };
   status: string;
+  resumeUrl?: string;
 };
 
 type ApiList<T> = {
@@ -45,10 +49,19 @@ type ApiList<T> = {
   applications?: T[];
 };
 
+type UploadResponse = {
+  success: boolean;
+  resumeUrl?: string;
+  fileName?: string;
+  message?: string;
+};
+
 function getErrorMessage(error: unknown, fallback: string): string {
   if (axios.isAxiosError(error)) {
     return error.response?.data?.message || error.message || fallback;
   }
+
+  if (error instanceof Error) return error.message;
 
   return fallback;
 }
@@ -70,6 +83,7 @@ function formatSalary(min?: number, max?: number): string {
 
   if (min && max) return `${format(min)} – ${format(max)}`;
   if (min) return `From ${format(min)}`;
+
   return `Up to ${format(max!)}`;
 }
 
@@ -89,8 +103,11 @@ function extractList<T>(response: unknown, key: "jobs" | "applications"): T[] {
 export default function JobsPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState<string | null>(null);
+  const [uploadingResume, setUploadingResume] = useState(false);
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -100,19 +117,22 @@ export default function JobsPage() {
   const [sort, setSort] = useState("Newest");
 
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
 
   const fetchData = useCallback(async () => {
     try {
+      setError("");
+
       const [jobsResponse, applicationsResponse] = await Promise.all([
         api.get("/jobs"),
         api.get("/applications/my"),
       ]);
 
       setJobs(extractList<Job>(jobsResponse.data, "jobs"));
+
       setApplications(
         extractList<Application>(applicationsResponse.data, "applications"),
       );
-      setError("");
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Unable to load jobs. Please try again."));
     } finally {
@@ -121,10 +141,11 @@ export default function JobsPage() {
   }, []);
 
   useEffect(() => {
-    // Loading data from the backend is an intentional effect.
+    // Intentional asynchronous data-fetching effect.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchData();
   }, [fetchData]);
+
   const locations = useMemo(
     () => [...new Set(jobs.map((job) => job.location).filter(Boolean))],
     [jobs],
@@ -147,8 +168,8 @@ export default function JobsPage() {
           job.company,
           job.location,
           job.description,
-          ...job.requiredSkills,
-          ...job.preferredSkills,
+          ...(job.requiredSkills ?? []),
+          ...(job.preferredSkills ?? []),
         ]
           .join(" ")
           .toLowerCase();
@@ -183,15 +204,73 @@ export default function JobsPage() {
     return result;
   }, [jobs, search, location, workMode, sort]);
 
+  const handleResumeChange = (file?: File) => {
+    setError("");
+
+    if (!file) {
+      setResumeFile(null);
+      return;
+    }
+
+    const allowedTypes = [
+      "application/pdf",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ];
+
+    const validExtension = /\.(pdf|docx)$/i.test(file.name);
+
+    if (!allowedTypes.includes(file.type) || !validExtension) {
+      setResumeFile(null);
+      setError("Please select a valid PDF or DOCX resume.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setResumeFile(null);
+      setError("Your resume must be smaller than 5 MB.");
+      return;
+    }
+
+    setResumeFile(file);
+  };
+
   const handleApply = async (job: Job) => {
     if (appliedJobIds.has(job._id) || applying) return;
+
+    if (!resumeFile) {
+      setError("Please upload your resume before applying.");
+      return;
+    }
 
     try {
       setApplying(job._id);
       setError("");
       setSuccess("");
 
-      const response = await api.post(`/applications/jobs/${job._id}/apply`);
+      // Step 1: Upload resume to persistent backend storage.
+      setUploadingResume(true);
+
+      const formData = new FormData();
+      formData.append("file", resumeFile);
+
+      const uploadResponse = await api.post<UploadResponse>(
+        "/upload/resume",
+        formData,
+      );
+
+      const resumeUrl = uploadResponse.data.resumeUrl;
+
+      if (!resumeUrl) {
+        throw new Error("Resume upload did not return a file URL.");
+      }
+
+      setUploadingResume(false);
+
+      // Step 2: Submit the application with the uploaded resume URL.
+      const response = await api.post(`/applications/jobs/${job._id}/apply`, {
+        coverLetter: "",
+        resumeUrl,
+      });
 
       const responseData = response.data as {
         application?: Application;
@@ -200,33 +279,47 @@ export default function JobsPage() {
 
       const newApplication = responseData.application ?? responseData.data;
 
+      if (!newApplication?._id) {
+        throw new Error(
+          "Application response was incomplete. Please refresh your applications.",
+        );
+      }
+
       setApplications((previous) => [
         ...previous,
-        newApplication
-          ? {
-              ...newApplication,
-              jobId: job._id,
-              status: newApplication.status || "Applied",
-            }
-          : {
-              _id: `${job._id}-${Date.now()}`,
-              jobId: job._id,
-              status: "Applied",
-            },
+        {
+          ...newApplication,
+          jobId: job._id,
+          status: newApplication.status || "Applied",
+          resumeUrl,
+        },
       ]);
 
-      setSuccess(`Application submitted for ${job.title}.`);
+      setSuccess(`Application submitted successfully for ${job.title}.`);
+
+      setResumeFile(null);
+      setSelectedJob(null);
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Unable to submit your application."));
     } finally {
       setApplying(null);
+      setUploadingResume(false);
     }
+  };
+
+  const closeJobModal = () => {
+    if (applying) return;
+
+    setSelectedJob(null);
+    setResumeFile(null);
+    setError("");
   };
 
   return (
     <StudentLayout>
       <div className="min-h-full bg-slate-50/70 dark:bg-slate-950">
         <main className="mx-auto max-w-[1800px] space-y-8 p-5 sm:p-6 lg:p-8 xl:p-10">
+          {/* Header */}
           <section>
             <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
               <div>
@@ -249,6 +342,7 @@ export default function JobsPage() {
                 <div className="text-xs font-semibold text-blue-500">
                   Live opportunities
                 </div>
+
                 <div className="mt-1 text-sm font-bold text-blue-700 dark:text-blue-300">
                   {jobs.length} active job listings
                 </div>
@@ -256,9 +350,11 @@ export default function JobsPage() {
             </div>
           </section>
 
+          {/* Error */}
           {error && (
             <div className="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400">
               <span>{error}</span>
+
               <button
                 onClick={() => {
                   setLoading(true);
@@ -272,10 +368,12 @@ export default function JobsPage() {
             </div>
           )}
 
+          {/* Success */}
           {success && (
             <div className="flex items-center gap-2 rounded-2xl border border-green-200 bg-green-50 p-4 text-sm font-medium text-green-700 dark:border-green-500/20 dark:bg-green-500/10 dark:text-green-400">
               <CheckCircle2 size={18} />
               {success}
+
               <button
                 onClick={() => setSuccess("")}
                 className="ml-auto"
@@ -286,6 +384,7 @@ export default function JobsPage() {
             </div>
           )}
 
+          {/* Filters */}
           <section className="rounded-3xl border border-slate-200/70 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900 sm:p-5">
             <div className="grid gap-3 lg:grid-cols-[1fr_200px_180px_180px]">
               <div className="relative">
@@ -293,6 +392,7 @@ export default function JobsPage() {
                   size={18}
                   className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
                 />
+
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
@@ -307,6 +407,7 @@ export default function JobsPage() {
                 className="h-12 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-medium outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
               >
                 <option value="All locations">All locations</option>
+
                 {locations.map((item) => (
                   <option key={item} value={item}>
                     {item}
@@ -336,12 +437,14 @@ export default function JobsPage() {
             </div>
           </section>
 
+          {/* Job List */}
           <section>
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <h2 className="text-xl font-black text-slate-900 dark:text-white">
                   Available Jobs
                 </h2>
+
                 <p className="mt-1 text-sm text-slate-500">
                   {filteredJobs.length} opportunities found
                 </p>
@@ -360,9 +463,11 @@ export default function JobsPage() {
             ) : filteredJobs.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center dark:border-white/10 dark:bg-slate-900">
                 <Search size={32} className="mx-auto text-slate-400" />
+
                 <h3 className="mt-4 font-bold text-slate-900 dark:text-white">
                   No jobs found
                 </h3>
+
                 <p className="mt-1 text-sm text-slate-500">
                   Try changing your search or filters.
                 </p>
@@ -387,6 +492,7 @@ export default function JobsPage() {
                             <h3 className="font-black text-slate-900 dark:text-white">
                               {job.title}
                             </h3>
+
                             <p className="mt-1 text-sm font-medium text-slate-500">
                               {job.company}
                             </p>
@@ -406,10 +512,12 @@ export default function JobsPage() {
                           <MapPin size={14} />
                           {job.location}
                         </span>
+
                         <span className="flex items-center gap-1.5">
                           <BriefcaseBusiness size={14} />
                           {job.workMode}
                         </span>
+
                         <span>{job.employmentType}</span>
                         <span>{job.experienceRequired}</span>
                       </div>
@@ -432,13 +540,18 @@ export default function JobsPage() {
                       <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-5 dark:border-white/10">
                         <div>
                           <div className="text-xs text-slate-400">Salary</div>
+
                           <div className="mt-1 text-sm font-bold text-slate-800 dark:text-white">
                             {formatSalary(job.salaryMin, job.salaryMax)}
                           </div>
                         </div>
 
                         <button
-                          onClick={() => setSelectedJob(job)}
+                          onClick={() => {
+                            setError("");
+                            setResumeFile(null);
+                            setSelectedJob(job);
+                          }}
                           className="rounded-xl bg-linear-to-r from-blue-600 to-cyan-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-500/20 transition hover:-translate-y-0.5"
                         >
                           View Job
@@ -453,10 +566,11 @@ export default function JobsPage() {
         </main>
       </div>
 
+      {/* Job Details Modal */}
       {selectedJob && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-5 backdrop-blur-sm"
-          onClick={() => setSelectedJob(null)}
+          onClick={closeJobModal}
         >
           <div
             className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-7 shadow-2xl dark:bg-slate-900"
@@ -467,13 +581,15 @@ export default function JobsPage() {
                 <div className="mb-2 text-xs font-bold uppercase tracking-wider text-blue-600">
                   {selectedJob.company}
                 </div>
+
                 <h2 className="text-2xl font-black text-slate-900 dark:text-white">
                   {selectedJob.title}
                 </h2>
               </div>
 
               <button
-                onClick={() => setSelectedJob(null)}
+                onClick={closeJobModal}
+                disabled={!!applying}
                 className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5"
                 aria-label="Close job details"
               >
@@ -523,6 +639,7 @@ export default function JobsPage() {
               <h3 className="font-black text-slate-900 dark:text-white">
                 Job Description
               </h3>
+
               <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-slate-500 dark:text-slate-400">
                 {selectedJob.description}
               </p>
@@ -532,6 +649,7 @@ export default function JobsPage() {
               <h3 className="font-black text-slate-900 dark:text-white">
                 Required Skills
               </h3>
+
               <div className="mt-3 flex flex-wrap gap-2">
                 {(selectedJob.requiredSkills ?? []).map((skill) => (
                   <span
@@ -549,6 +667,7 @@ export default function JobsPage() {
                 <h3 className="font-black text-slate-900 dark:text-white">
                   Preferred Skills
                 </h3>
+
                 <div className="mt-3 flex flex-wrap gap-2">
                   {selectedJob.preferredSkills.map((skill) => (
                     <span
@@ -562,28 +681,111 @@ export default function JobsPage() {
               </div>
             )}
 
+            {/* Resume Upload */}
+            {!appliedJobIds.has(selectedJob._id) && (
+              <div className="mt-8 rounded-2xl border border-blue-100 bg-blue-50/60 p-5 dark:border-blue-500/20 dark:bg-blue-500/5">
+                <div className="flex items-center gap-2">
+                  <FileText size={19} className="text-blue-600" />
+                  <h3 className="font-bold text-slate-900 dark:text-white">
+                    Attach Your Resume *
+                  </h3>
+                </div>
+
+                <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+                  Upload your latest resume in PDF or DOCX format. Maximum file
+                  size: 5 MB.
+                </p>
+
+                <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-blue-200 bg-white p-6 text-center transition hover:border-blue-400 dark:border-blue-500/20 dark:bg-slate-900">
+                  <Upload size={25} className="text-blue-600" />
+
+                  <span className="mt-2 text-sm font-bold text-slate-700 dark:text-white">
+                    Choose your resume
+                  </span>
+
+                  <span className="mt-1 text-xs text-slate-400">
+                    PDF or DOCX · Up to 5 MB
+                  </span>
+
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    disabled={!!applying}
+                    onChange={(event) => {
+                      handleResumeChange(event.target.files?.[0]);
+                      event.target.value = "";
+                    }}
+                    className="hidden"
+                  />
+                </label>
+
+                {resumeFile && (
+                  <div className="mt-4 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-3 dark:border-green-500/20 dark:bg-green-500/10">
+                    <div className="rounded-lg bg-white p-2 text-green-600 dark:bg-slate-900">
+                      <FileText size={20} />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-green-800 dark:text-green-400">
+                        {resumeFile.name}
+                      </p>
+
+                      <p className="text-xs text-green-700 dark:text-green-500">
+                        {(resumeFile.size / (1024 * 1024)).toFixed(2)} MB
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!!applying}
+                      onClick={() => setResumeFile(null)}
+                      className="rounded-lg p-2 text-red-500 hover:bg-red-50 disabled:opacity-50"
+                      aria-label="Remove resume"
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {appliedJobIds.has(selectedJob._id) && (
+              <div className="mt-8 flex items-center gap-3 rounded-2xl border border-green-200 bg-green-50 p-4 text-sm font-semibold text-green-700 dark:border-green-500/20 dark:bg-green-500/10 dark:text-green-400">
+                <CheckCircle2 size={20} />
+                You have already applied for this job.
+              </div>
+            )}
+
+            {/* Actions */}
             <div className="mt-8 flex gap-3">
               <button
-                onClick={() => setSelectedJob(null)}
-                className="flex-1 rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-600 dark:border-white/10 dark:text-slate-300"
+                onClick={closeJobModal}
+                disabled={!!applying}
+                className="flex-1 rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-600 disabled:opacity-50 dark:border-white/10 dark:text-slate-300"
               >
                 Close
               </button>
 
-              <button
-                disabled={
-                  appliedJobIds.has(selectedJob._id) ||
-                  applying === selectedJob._id
-                }
-                onClick={() => void handleApply(selectedJob)}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-linear-to-r from-blue-600 to-cyan-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/20 transition disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {applying === selectedJob._id
-                  ? "Applying..."
-                  : appliedJobIds.has(selectedJob._id)
-                    ? "Already Applied"
-                    : "Apply Now"}
-              </button>
+              {!appliedJobIds.has(selectedJob._id) && (
+                <button
+                  disabled={!resumeFile || applying === selectedJob._id}
+                  onClick={() => void handleApply(selectedJob)}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-linear-to-r from-blue-600 to-cyan-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {uploadingResume ? (
+                    <>
+                      <RefreshCw size={17} className="animate-spin" />
+                      Uploading Resume...
+                    </>
+                  ) : applying === selectedJob._id ? (
+                    "Submitting Application..."
+                  ) : !resumeFile ? (
+                    "Upload Resume to Apply"
+                  ) : (
+                    "Apply Now"
+                  )}
+                </button>
+              )}
             </div>
           </div>
         </div>
