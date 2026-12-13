@@ -5,11 +5,14 @@ import {
   getJobApplicants,
   getRecruiterApplicationById,
   updateApplicationStatus,
+  deleteRecruiterApplication,
 } from "../controllers/recruiterApplication.controller";
 
 import { protectRecruiter } from "../middleware/recruiterAuth.middlewre";
 
 const router = express.Router();
+
+router.delete("/:id", protectRecruiter, deleteRecruiterApplication);
 
 // All recruiter application routes require authentication
 router.use(protectRecruiter);
