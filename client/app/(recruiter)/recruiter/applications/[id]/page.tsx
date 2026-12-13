@@ -24,6 +24,7 @@ import {
   GraduationCap,
   Building2,
   RefreshCw,
+  Trash2,
 } from "lucide-react";
 
 type ApplicationStatus =
@@ -119,11 +120,8 @@ function getInitials(name: string) {
 
 function formatDate(date?: string) {
   if (!date) return "Not available";
-
   const parsed = new Date(date);
-
   if (Number.isNaN(parsed.getTime())) return "Not available";
-
   return parsed.toLocaleDateString("en-IN", {
     day: "numeric",
     month: "long",
@@ -139,6 +137,7 @@ export default function ApplicationDetailPage() {
   const [application, setApplication] = useState<Application | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -150,16 +149,12 @@ export default function ApplicationDetailPage() {
       const response = await api.get(
         `/recruiter/applications/${applicationId}`,
       );
-
       const data = response.data;
-
       const result: Application =
         data.application ?? data.data?.application ?? data.data ?? data;
 
-      if (!result?._id) {
+      if (!result?._id)
         throw new Error("Invalid application response from server.");
-      }
-
       setApplication(result);
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
@@ -193,22 +188,47 @@ export default function ApplicationDetailPage() {
       await api.patch(`/recruiter/applications/${application._id}/status`, {
         status,
       });
-
       setApplication((previous) =>
         previous ? { ...previous, status } : previous,
       );
-
       setSuccess(`Application status updated to ${status}.`);
     } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        setError(
-          err.response?.data?.message || "Unable to update application status.",
-        );
-      } else {
-        setError("Something went wrong while updating the status.");
-      }
+      setError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message ||
+              "Unable to update application status."
+          : "Something went wrong while updating the status.",
+      );
     } finally {
       setUpdating(false);
+    }
+  };
+
+  const deleteApplication = async () => {
+    if (!application || deleting) return;
+
+    const confirmed = window.confirm(
+      `Delete ${getName(getCandidate(application))}'s application for ${getJob(application).title || "this job"}? It will be removed from active application lists.`,
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeleting(true);
+      setError("");
+
+      await api.delete(`/recruiter/applications/${application._id}`);
+
+      router.push("/recruiter/applications");
+      router.refresh();
+    } catch (err: unknown) {
+      setError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || "Unable to delete this application."
+          : "Something went wrong while deleting the application.",
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -241,8 +261,7 @@ export default function ApplicationDetailPage() {
               onClick={() => void fetchApplication()}
               className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold"
             >
-              <RefreshCw size={16} />
-              Retry
+              <RefreshCw size={16} /> Retry
             </button>
             <Link
               href="/recruiter/applications"
@@ -259,16 +278,17 @@ export default function ApplicationDetailPage() {
   const candidate = getCandidate(application);
   const job = getJob(application);
   const name = getName(candidate);
-  const resumeUrl = application.resumeUrl || candidate.resumeUrl || "";
+  const rawResumeUrl = application.resumeUrl || candidate.resumeUrl || "";
 
+  const resumeUrl = rawResumeUrl
+    ? rawResumeUrl.startsWith("http://") || rawResumeUrl.startsWith("https://")
+      ? rawResumeUrl
+      : `http://localhost:5000${rawResumeUrl.startsWith("/") ? "" : "/"}${rawResumeUrl}`
+    : "";
   const applicationDate = application.appliedAt || application.createdAt;
 
   const timeline = [
-    {
-      label: "Application submitted",
-      date: applicationDate,
-      completed: true,
-    },
+    { label: "Application submitted", date: applicationDate, completed: true },
     {
       label: "Last updated",
       date: application.updatedAt,
@@ -278,14 +298,12 @@ export default function ApplicationDetailPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-7 pb-12">
-      {/* Header */}
       <div>
         <Link
           href="/recruiter/applications"
           className="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-blue-600"
         >
-          <ArrowLeft size={17} />
-          Back to Applications
+          <ArrowLeft size={17} /> Back to Applications
         </Link>
 
         <div className="mt-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -300,35 +318,29 @@ export default function ApplicationDetailPage() {
               Review candidate information and manage their application.
             </p>
           </div>
-
           <button
             onClick={() => void fetchApplication()}
             className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
-            <RefreshCw size={16} />
-            Refresh
+            <RefreshCw size={16} /> Refresh
           </button>
         </div>
       </div>
 
       {error && (
         <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          <AlertCircle size={18} className="mt-0.5 shrink-0" />
-          {error}
+          <AlertCircle size={18} className="mt-0.5 shrink-0" /> {error}
         </div>
       )}
 
       {success && (
         <div className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
-          <CheckCircle2 size={18} />
-          {success}
+          <CheckCircle2 size={18} /> {success}
         </div>
       )}
 
       <div className="grid gap-7 lg:grid-cols-[1fr_340px]">
-        {/* Main content */}
         <div className="space-y-6">
-          {/* Candidate profile */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
               {candidate.profileImage ? (
@@ -342,62 +354,50 @@ export default function ApplicationDetailPage() {
                   {getInitials(name) || "?"}
                 </div>
               )}
-
               <div className="min-w-0 flex-1">
                 <h2 className="text-2xl font-black text-slate-900">{name}</h2>
-
                 <p className="mt-2 flex items-center gap-2 break-all text-sm text-slate-500">
-                  <Mail size={15} />
-                  {candidate.email || "Email not available"}
+                  <Mail size={15} /> {candidate.email || "Email not available"}
                 </p>
-
                 {candidate.phone && (
                   <p className="mt-2 flex items-center gap-2 text-sm text-slate-500">
-                    <Phone size={15} />
-                    {candidate.phone}
+                    <Phone size={15} /> {candidate.phone}
                   </p>
                 )}
               </div>
-
-              <div className="sm:self-start">
-                <span
-                  className={`inline-flex rounded-full border px-3 py-1.5 text-xs font-bold ${statusStyles[application.status] || statusStyles.Applied}`}
-                >
-                  {application.status}
-                </span>
-              </div>
+              <span
+                className={`inline-flex rounded-full border px-3 py-1.5 text-xs font-bold ${statusStyles[application.status] || statusStyles.Applied}`}
+              >
+                {application.status}
+              </span>
             </div>
-
             <div className="mt-8 grid gap-4 border-t border-slate-100 pt-6 sm:grid-cols-2">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
                   Education
                 </p>
                 <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
-                  <GraduationCap size={17} className="text-blue-600" />
+                  <GraduationCap size={17} className="text-blue-600" />{" "}
                   {candidate.education || "Not provided"}
                 </p>
               </div>
-
               <div>
                 <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
                   Experience
                 </p>
                 <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
-                  <BriefcaseBusiness size={16} className="text-blue-600" />
+                  <BriefcaseBusiness size={16} className="text-blue-600" />{" "}
                   {candidate.experience || "Not provided"}
                 </p>
               </div>
             </div>
           </section>
 
-          {/* Skills */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-bold text-slate-900">
               Skills & Expertise
             </h2>
-
-            {candidate.skills && candidate.skills.length > 0 ? (
+            {candidate.skills?.length ? (
               <div className="mt-5 flex flex-wrap gap-2">
                 {candidate.skills.map((skill) => (
                   <span
@@ -415,7 +415,6 @@ export default function ApplicationDetailPage() {
             )}
           </section>
 
-          {/* Job information */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
@@ -428,39 +427,31 @@ export default function ApplicationDetailPage() {
                 <p className="text-xs text-slate-500">Position details</p>
               </div>
             </div>
-
             <h3 className="mt-6 text-xl font-bold text-slate-900">
               {job.title || "Job details unavailable"}
             </h3>
-
             <div className="mt-4 flex flex-wrap gap-4 text-sm text-slate-500">
               {job.company && (
                 <span className="flex items-center gap-2">
-                  <Building2 size={15} />
-                  {job.company}
+                  <Building2 size={15} /> {job.company}
                 </span>
               )}
-
               {job.location && (
                 <span className="flex items-center gap-2">
-                  <MapPin size={15} />
-                  {job.location}
+                  <MapPin size={15} /> {job.location}
                 </span>
               )}
-
               {job.employmentType && (
                 <span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold">
                   {job.employmentType}
                 </span>
               )}
-
               {job.workMode && (
                 <span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold">
                   {job.workMode}
                 </span>
               )}
             </div>
-
             {job.description && (
               <div className="mt-6 border-t border-slate-100 pt-5">
                 <h4 className="text-sm font-bold text-slate-800">
@@ -473,13 +464,11 @@ export default function ApplicationDetailPage() {
             )}
           </section>
 
-          {/* Cover letter */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex items-center gap-3">
               <FileText size={21} className="text-blue-600" />
               <h2 className="text-lg font-bold text-slate-900">Cover Letter</h2>
             </div>
-
             {application.coverLetter ? (
               <p className="mt-5 whitespace-pre-wrap rounded-xl bg-slate-50 p-5 text-sm leading-8 text-slate-600">
                 {application.coverLetter}
@@ -491,13 +480,11 @@ export default function ApplicationDetailPage() {
             )}
           </section>
 
-          {/* Resume */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex items-center gap-3">
               <FileText size={21} className="text-blue-600" />
               <h2 className="text-lg font-bold text-slate-900">Resume</h2>
             </div>
-
             {resumeUrl ? (
               <div className="mt-5 flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-3">
@@ -513,7 +500,6 @@ export default function ApplicationDetailPage() {
                     </p>
                   </div>
                 </div>
-
                 <div className="flex gap-2">
                   <a
                     href={resumeUrl}
@@ -521,17 +507,14 @@ export default function ApplicationDetailPage() {
                     rel="noreferrer"
                     className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
                   >
-                    <ExternalLink size={15} />
-                    View
+                    <ExternalLink size={15} /> View
                   </a>
-
                   <a
                     href={resumeUrl}
                     download
                     className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-700"
                   >
-                    <Download size={15} />
-                    Download
+                    <Download size={15} /> Download
                   </a>
                 </div>
               </div>
@@ -543,9 +526,7 @@ export default function ApplicationDetailPage() {
           </section>
         </div>
 
-        {/* Sidebar */}
         <aside className="space-y-6">
-          {/* Status management */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-bold text-slate-900">
               Manage Application
@@ -553,14 +534,12 @@ export default function ApplicationDetailPage() {
             <p className="mt-2 text-xs leading-5 text-slate-500">
               Update the candidate&apos;s current hiring stage.
             </p>
-
             <label className="mb-2 mt-6 block text-xs font-bold uppercase tracking-wide text-slate-400">
               Current Status
             </label>
-
             <select
               value={application.status}
-              disabled={updating}
+              disabled={updating || deleting}
               onChange={(e) =>
                 void updateStatus(e.target.value as ApplicationStatus)
               }
@@ -575,67 +554,84 @@ export default function ApplicationDetailPage() {
 
             {updating && (
               <p className="mt-3 flex items-center gap-2 text-xs text-blue-600">
-                <Loader2 size={14} className="animate-spin" />
-                Updating status...
+                <Loader2 size={14} className="animate-spin" /> Updating
+                status...
               </p>
             )}
 
             <div className="mt-6 space-y-3">
               <button
-                disabled={updating || application.status === "Shortlisted"}
+                disabled={
+                  updating || deleting || application.status === "Shortlisted"
+                }
                 onClick={() => void updateStatus("Shortlisted")}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 py-3 text-sm font-bold text-white transition hover:bg-violet-700 disabled:opacity-50"
               >
-                <CheckCircle2 size={17} />
-                Shortlist Candidate
+                <CheckCircle2 size={17} /> Shortlist Candidate
               </button>
-
               <button
                 disabled={
-                  updating || application.status === "Interview Scheduled"
+                  updating ||
+                  deleting ||
+                  application.status === "Interview Scheduled"
                 }
                 onClick={() => void updateStatus("Interview Scheduled")}
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50 py-3 text-sm font-bold text-cyan-700 transition hover:bg-cyan-100 disabled:opacity-50"
               >
-                <CalendarDays size={17} />
-                Mark Interview Scheduled
+                <CalendarDays size={17} /> Mark Interview Scheduled
               </button>
-
               <button
-                disabled={updating || application.status === "Selected"}
+                disabled={
+                  updating || deleting || application.status === "Selected"
+                }
                 onClick={() => void updateStatus("Selected")}
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-green-200 bg-green-50 py-3 text-sm font-bold text-green-700 transition hover:bg-green-100 disabled:opacity-50"
               >
-                <CheckCircle2 size={17} />
-                Select Candidate
+                <CheckCircle2 size={17} /> Select Candidate
               </button>
-
               <button
-                disabled={updating || application.status === "Rejected"}
+                disabled={
+                  updating || deleting || application.status === "Rejected"
+                }
                 onClick={() => void updateStatus("Rejected")}
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 py-3 text-sm font-bold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
               >
-                <XCircle size={17} />
-                Reject Candidate
+                <XCircle size={17} /> Reject Candidate
+              </button>
+            </div>
+
+            <div className="mt-7 border-t border-slate-100 pt-6">
+              <h3 className="text-sm font-bold text-slate-900">
+                Remove Application
+              </h3>
+              <p className="mt-2 text-xs leading-5 text-slate-500">
+                This removes the application from active lists. The original
+                record and resume are retained.
+              </p>
+              <button
+                onClick={() => void deleteApplication()}
+                disabled={deleting || updating}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {deleting ? (
+                  <Loader2 size={17} className="animate-spin" />
+                ) : (
+                  <Trash2 size={17} />
+                )}
+                {deleting ? "Deleting..." : "Delete Application"}
               </button>
             </div>
           </section>
 
-          {/* Timeline */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-bold text-slate-900">
               Application Timeline
             </h2>
-
             <div className="mt-6 space-y-6">
               {timeline.map((item) => (
                 <div key={item.label} className="flex gap-3">
                   <div
-                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                      item.completed
-                        ? "bg-green-50 text-green-600"
-                        : "bg-slate-100 text-slate-400"
-                    }`}
+                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${item.completed ? "bg-green-50 text-green-600" : "bg-slate-100 text-slate-400"}`}
                   >
                     {item.completed ? (
                       <CheckCircle2 size={17} />
@@ -643,7 +639,6 @@ export default function ApplicationDetailPage() {
                       <Clock3 size={17} />
                     )}
                   </div>
-
                   <div>
                     <p className="text-sm font-bold text-slate-800">
                       {item.label}
@@ -655,7 +650,6 @@ export default function ApplicationDetailPage() {
                 </div>
               ))}
             </div>
-
             <div className="mt-6 border-t border-slate-100 pt-5">
               <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
                 Application ID
@@ -664,19 +658,15 @@ export default function ApplicationDetailPage() {
                 {application._id}
               </p>
             </div>
-
             <div className="mt-4 flex items-center gap-2 text-xs text-slate-400">
-              <CalendarDays size={14} />
-              Submitted {formatDate(applicationDate)}
+              <CalendarDays size={14} /> Submitted {formatDate(applicationDate)}
             </div>
           </section>
 
-          {/* Contact */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-base font-bold text-slate-900">
               Candidate Contact
             </h2>
-
             <div className="mt-4 space-y-4">
               <div className="flex items-center gap-3">
                 <Mail size={17} className="text-slate-400" />
@@ -684,14 +674,12 @@ export default function ApplicationDetailPage() {
                   {candidate.email || "Email unavailable"}
                 </span>
               </div>
-
               <div className="flex items-center gap-3">
                 <Phone size={17} className="text-slate-400" />
                 <span className="text-sm text-slate-600">
                   {candidate.phone || "Phone unavailable"}
                 </span>
               </div>
-
               <div className="flex items-center gap-3">
                 <UserRound size={17} className="text-slate-400" />
                 <span className="text-sm text-slate-600">{name}</span>
