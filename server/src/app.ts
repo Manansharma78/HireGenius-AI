@@ -14,6 +14,7 @@ import recruiterAuthRoutes from "./routes/recruiterAuth.routes";
 import recruiterJobRoutes from "./routes/recruiterJob.routes";
 import applicationRoutes from "./routes/application.routes";
 import recruiterApplicationRoutes from "./routes/recruiterApplication.routes";
+import recruiterInterviewRoutes from "./routes/recruiterInterview.routes";
 
 const app = express();
 
@@ -43,7 +44,7 @@ app.use("/api/recruiter/auth", recruiterAuthRoutes);
 app.use("/api/recruiter/jobs", recruiterJobRoutes);
 app.use("/api/applications", applicationRoutes);
 app.use("/api/recruiter/applications", recruiterApplicationRoutes);
-
+app.use("/api/recruiter/interviews", recruiterInterviewRoutes);
 // 4. Test route
 app.get("/", (_req, res) => {
   res.send("🚀 HireGenius API is running...");
