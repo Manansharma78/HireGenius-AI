@@ -51,16 +51,7 @@ const menuItems = [
     href: "/student/applications",
     icon: ClipboardList,
   },
-  {
-    name: "Profile",
-    href: "/student/profile",
-    icon: User,
-  },
-  {
-    name: "Settings",
-    href: "/student/settings",
-    icon: Settings,
-  },
+  
 ];
 
 export default function Sidebar() {
