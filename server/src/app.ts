@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import path from "path";
 
 import authRoutes from "./routes/auth.routes";
 import resumeRoutes from "./routes/resume.routes";
@@ -15,6 +16,7 @@ import recruiterJobRoutes from "./routes/recruiterJob.routes";
 import applicationRoutes from "./routes/application.routes";
 import recruiterApplicationRoutes from "./routes/recruiterApplication.routes";
 import recruiterInterviewRoutes from "./routes/recruiterInterview.routes";
+import notificationRoutes from "./routes/notification.routes";
 
 const app = express();
 
@@ -38,7 +40,16 @@ app.use("/api/ats", atsRoutes);
 app.use("/api/upload", uploadRoutes);
 app.use("/api/jobs", jobRoutes);
 app.use("/api/roadmap", roadmapRoutes);
+app.use("/api/notifications", notificationRoutes);
+const uploadsDirectory = path.resolve(process.cwd(), "uploads");
 
+app.use(
+  "/uploads",
+  express.static(uploadsDirectory, {
+    fallthrough: false,
+    index: false,
+  }),
+);
 // 3. Recruiter API routes
 app.use("/api/recruiter/auth", recruiterAuthRoutes);
 app.use("/api/recruiter/jobs", recruiterJobRoutes);
