@@ -15,6 +15,32 @@ import QuickActions from "@/components/dashboard/QuickActions";
 import RecommendedJobs from "@/components/dashboard/RecommendedJobs";
 import RecentActivity from "@/components/dashboard/RecentActivity";
 
+type EducationItem = {
+  institution?: string;
+  degree?: string;
+  fieldOfStudy?: string;
+};
+
+type ExperienceItem = {
+  company?: string;
+  jobTitle?: string;
+};
+
+type ProjectItem = {
+  name?: string;
+  description?: string;
+};
+
+type CertificationItem = {
+  name?: string;
+  organization?: string;
+};
+
+type AchievementItem = {
+  title?: string;
+  organization?: string;
+};
+
 type ResumeData = {
   personalInfo?: {
     fullName?: string;
@@ -28,7 +54,7 @@ type ResumeData = {
     summary?: string;
   };
 
-  education?: any[];
+  education?: EducationItem[];
 
   skills?: {
     technical?: string[];
@@ -36,25 +62,22 @@ type ResumeData = {
     tools?: string[];
   };
 
-  experience?: any[];
-  projects?: any[];
-  certifications?: any[];
-  achievements?: any[];
+  experience?: ExperienceItem[];
+  projects?: ProjectItem[];
+  certifications?: CertificationItem[];
+  achievements?: AchievementItem[];
 
   aiAnalysis?: {
     resumeScore?: number;
-
     strengths?: string[];
     weaknesses?: string[];
     suggestions?: string[];
-
     analyzedAt?: string;
   };
 };
 
 type ATSAnalysis = {
   atsScore?: number;
-
   matchedKeywords?: string[];
   missingKeywords?: string[];
 
@@ -64,15 +87,12 @@ type ATSAnalysis = {
   }[];
 
   recommendations?: string[];
-
   analyzedAt?: string;
 };
 
 export default function StudentDashboard() {
-  const [student, setStudent] = useState<any>(null);
-
+  const [student, setStudent] = useState<unknown>(null);
   const [resume, setResume] = useState<ResumeData | null>(null);
-
   const [atsAnalysis, setATSAnalysis] = useState<ATSAnalysis | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -112,11 +132,9 @@ export default function StudentDashboard() {
       setATSAnalysis(atsResponse.data?.analysis ?? null);
 
       console.log("DASHBOARD RESUME:", resumeData);
-
       console.log("DASHBOARD ATS:", atsResponse.data?.analysis ?? null);
     } catch (error) {
       console.error("Dashboard loading error:", error);
-
       setError(true);
     } finally {
       setLoading(false);
@@ -124,7 +142,11 @@ export default function StudentDashboard() {
   };
 
   useEffect(() => {
-    fetchDashboard();
+    const timeout = window.setTimeout(() => {
+      void fetchDashboard();
+    }, 0);
+
+    return () => window.clearTimeout(timeout);
   }, []);
 
   /* =====================================================
@@ -181,9 +203,7 @@ export default function StudentDashboard() {
     --------------------------------------------------- */
 
     const technical = resume.skills?.technical ?? [];
-
     const soft = resume.skills?.soft ?? [];
-
     const tools = resume.skills?.tools ?? [];
 
     const skillsComplete =
@@ -265,9 +285,9 @@ export default function StudentDashboard() {
 
   /* =====================================================
      REAL RESUME SCORE
-     
+
      This is NOT completion percentage.
-     
+
      Source:
      Resume.aiAnalysis.resumeScore
   ===================================================== */
@@ -279,9 +299,9 @@ export default function StudentDashboard() {
 
   /* =====================================================
      REAL ATS SCORE
-     
+
      This is completely independent of Resume Score.
-     
+
      Source:
      Latest ATS Scanner result
   ===================================================== */
@@ -291,7 +311,7 @@ export default function StudentDashboard() {
 
   /* =====================================================
      AI SUGGESTIONS
-     
+
      Comes from Resume AI Analysis.
   ===================================================== */
 
@@ -354,8 +374,8 @@ export default function StudentDashboard() {
               </h1>
 
               <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-slate-500 dark:text-slate-400">
-                We couldn't retrieve your profile information. Please check your
-                connection and try again.
+                We couldn&apos;t retrieve your profile information. Please check
+                your connection and try again.
               </p>
             </div>
 
@@ -367,7 +387,7 @@ export default function StudentDashboard() {
               whileTap={{
                 scale: 0.97,
               }}
-              onClick={fetchDashboard}
+              onClick={() => void fetchDashboard()}
               className="relative mt-7 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/20 transition-all hover:shadow-xl"
             >
               <RefreshCw size={17} />
@@ -376,7 +396,7 @@ export default function StudentDashboard() {
 
             <div className="mt-6 flex items-center justify-center gap-2 text-[11px] font-medium text-slate-400">
               <AlertTriangle size={13} />
-              HireGenius couldn't reach the server
+              HireGenius couldn&apos;t reach the server
             </div>
           </motion.div>
         </div>
@@ -420,9 +440,7 @@ export default function StudentDashboard() {
           ================================================= */}
 
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-            {/* ---------------------------------------------
-                RESUME SCORE
-                --------------------------------------------- */}
+            {/* RESUME SCORE */}
 
             <StatsCard
               title="Resume Score"
@@ -430,11 +448,7 @@ export default function StudentDashboard() {
               color="text-blue-600"
             />
 
-            {/* ---------------------------------------------
-                ATS SCORE
-
-                Completely separate from Resume Score.
-                --------------------------------------------- */}
+            {/* ATS SCORE */}
 
             <StatsCard
               title="ATS Score"
@@ -442,20 +456,11 @@ export default function StudentDashboard() {
               color="text-green-600"
             />
 
-            {/* ---------------------------------------------
-                APPLICATIONS
-
-                Still 0 until Application backend exists.
-                --------------------------------------------- */}
+            {/* APPLICATIONS */}
 
             <StatsCard title="Applications" value="0" color="text-purple-600" />
 
-            {/* ---------------------------------------------
-                AI SUGGESTIONS
-
-                Number of suggestions generated by
-                Resume AI Analysis.
-                --------------------------------------------- */}
+            {/* AI SUGGESTIONS */}
 
             <StatsCard
               title="AI Suggestions"
