@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useRouter } from "next/navigation";
+import api from "@/lib/api";
+
 import {
   Bell,
   Search,
@@ -10,19 +13,71 @@ import {
   UserCircle2,
   ChevronDown,
   Sparkles,
-  CheckCircle2,
-  Briefcase,
+  CheckCheck,
+  Clock,
 } from "lucide-react";
 
+interface NotificationItem {
+  _id: string;
+  title: string;
+  message: string;
+  link?: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
 export default function TopNavbar() {
+  const router = useRouter();
+
   const [darkMode, setDarkMode] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
   useEffect(() => {
-    const isDark = document.documentElement.classList.contains("dark");
-    setDarkMode(isDark);
+    const timeout = window.setTimeout(() => {
+      setDarkMode(document.documentElement.classList.contains("dark"));
+    }, 0);
+
+    return () => window.clearTimeout(timeout);
   }, []);
+
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const response = await api.get("/notifications/student");
+
+      setNotifications(response.data.notifications ?? []);
+      setUnreadCount(response.data.unreadCount ?? 0);
+    } catch (error) {
+      console.error("Unable to fetch notifications:", error);
+    }
+  }, []);
+
+  const fetchUnreadCount = useCallback(async () => {
+    try {
+      const response = await api.get("/notifications/student");
+      setUnreadCount(response.data.unreadCount ?? 0);
+    } catch {
+      // Preserve the current unread count.
+    }
+  }, []);
+
+  useEffect(() => {
+    const initialFetch = window.setTimeout(() => {
+      void fetchUnreadCount();
+    }, 0);
+
+    const interval = window.setInterval(() => {
+      void fetchUnreadCount();
+    }, 30000);
+
+    return () => {
+      window.clearTimeout(initialFetch);
+      window.clearInterval(interval);
+    };
+  }, [fetchUnreadCount]);
 
   const toggleDarkMode = () => {
     const newMode = !darkMode;
@@ -36,6 +91,56 @@ export default function TopNavbar() {
       document.documentElement.classList.remove("dark");
       localStorage.setItem("theme", "light");
     }
+  };
+
+  const toggleNotifications = () => {
+    const nextState = !notificationsOpen;
+
+    setNotificationsOpen(nextState);
+    setProfileOpen(false);
+
+    if (nextState) {
+      void fetchNotifications();
+    }
+  };
+
+  const markAsRead = async (id: string) => {
+    try {
+      await api.patch(`/notifications/student/${id}/read`);
+
+      setNotifications((previous) =>
+        previous.map((item) =>
+          item._id === id ? { ...item, isRead: true } : item,
+        ),
+      );
+
+      setUnreadCount((previous) => Math.max(0, previous - 1));
+    } catch (error) {
+      console.error("Unable to mark notification as read:", error);
+    }
+  };
+
+  const markAllAsRead = async () => {
+    try {
+      await api.patch("/notifications/student/read-all");
+
+      setNotifications((previous) =>
+        previous.map((item) => ({ ...item, isRead: true })),
+      );
+
+      setUnreadCount(0);
+    } catch (error) {
+      console.error("Unable to mark all as read:", error);
+    }
+  };
+
+  const handleNotificationClick = async (notification: NotificationItem) => {
+    if (!notification.isRead) {
+      await markAsRead(notification._id);
+    }
+
+    setNotificationsOpen(false);
+    router.push(notification.link || "/applications");
   };
 
   return (
@@ -77,80 +182,126 @@ export default function TopNavbar() {
           <motion.button
             whileHover={{ y: -2 }}
             whileTap={{ scale: 0.94 }}
-            onClick={() => {
-              setNotificationsOpen(!notificationsOpen);
-              setProfileOpen(false);
-            }}
+            onClick={toggleNotifications}
             className="relative rounded-xl border border-slate-200/70 bg-slate-50/80 p-3 text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-white hover:text-blue-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
+            aria-label="Notifications"
           >
             <Bell size={19} />
 
-            {/* Notification dot */}
-            <span className="absolute right-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-red-500 dark:border-slate-950" />
+            {unreadCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-950">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
           </motion.button>
 
           <AnimatePresence>
             {notificationsOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: -8, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -8, scale: 0.96 }}
-                className="absolute right-0 mt-3 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-900"
-              >
-                <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4 dark:border-white/10">
-                  <div>
-                    <h3 className="font-bold text-slate-900 dark:text-white">
-                      Notifications
-                    </h3>
+              <>
+                <button
+                  className="fixed inset-0 z-40 cursor-default"
+                  onClick={() => setNotificationsOpen(false)}
+                  aria-label="Close notifications"
+                />
 
-                    <p className="text-xs text-slate-500">
-                      Your latest updates
-                    </p>
-                  </div>
-
-                  <span className="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-600 dark:bg-blue-500/10">
-                    2 New
-                  </span>
-                </div>
-
-                <div className="space-y-1 p-2">
-                  <div className="flex gap-3 rounded-xl p-3 transition hover:bg-slate-50 dark:hover:bg-white/5">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10">
-                      <CheckCircle2 size={18} />
-                    </div>
-
+                <motion.div
+                  initial={{ opacity: 0, y: -8, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.96 }}
+                  className="absolute right-0 z-50 mt-3 w-[min(360px,calc(100vw-32px))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-900"
+                >
+                  <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4 dark:border-white/10">
                     <div>
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                        Resume analysis completed
-                      </p>
+                      <h3 className="font-bold text-slate-900 dark:text-white">
+                        Notifications
+                      </h3>
 
-                      <p className="mt-1 text-xs text-slate-500">
-                        Your ATS score is 92%.
+                      <p className="text-xs text-slate-500">
+                        {unreadCount} unread notifications
                       </p>
                     </div>
+
+                    <button
+                      onClick={() => void markAllAsRead()}
+                      disabled={unreadCount === 0}
+                      className="flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-40"
+                    >
+                      <CheckCheck size={15} />
+                      Mark all read
+                    </button>
                   </div>
 
-                  <div className="flex gap-3 rounded-xl p-3 transition hover:bg-slate-50 dark:hover:bg-white/5">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10">
-                      <Briefcase size={18} />
-                    </div>
+                  <div className="max-h-[380px] overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <div className="px-5 py-12 text-center">
+                        <Bell
+                          className="mx-auto mb-3 text-slate-300"
+                          size={30}
+                        />
 
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                        New job matches
-                      </p>
+                        <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                          You&apos;re all caught up!
+                        </p>
 
-                      <p className="mt-1 text-xs text-slate-500">
-                        5 jobs match your profile.
-                      </p>
-                    </div>
+                        <p className="mt-1 text-xs text-slate-400">
+                          New notifications will appear here.
+                        </p>
+                      </div>
+                    ) : (
+                      notifications.map((notification) => (
+                        <button
+                          key={notification._id}
+                          onClick={() =>
+                            void handleNotificationClick(notification)
+                          }
+                          className={`w-full border-b border-slate-100 px-4 py-4 text-left transition hover:bg-slate-50 dark:border-white/5 dark:hover:bg-white/5 ${
+                            !notification.isRead
+                              ? "bg-blue-50/60 dark:bg-blue-500/5"
+                              : ""
+                          }`}
+                        >
+                          <div className="flex gap-3">
+                            <span
+                              className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                                notification.isRead
+                                  ? "bg-slate-200 dark:bg-slate-700"
+                                  : "bg-blue-500"
+                              }`}
+                            />
+
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                                {notification.title}
+                              </p>
+
+                              <p className="mt-1 text-xs leading-5 text-slate-500">
+                                {notification.message}
+                              </p>
+
+                              <p className="mt-2 flex items-center gap-1 text-[10px] text-slate-400">
+                                <Clock size={11} />
+                                {new Date(
+                                  notification.createdAt,
+                                ).toLocaleString()}
+                              </p>
+                            </div>
+                          </div>
+                        </button>
+                      ))
+                    )}
                   </div>
-                </div>
 
-                <button className="w-full border-t border-slate-100 px-4 py-3 text-center text-xs font-semibold text-blue-600 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5">
-                  View all notifications
-                </button>
-              </motion.div>
+                  <button
+                    onClick={() => {
+                      setNotificationsOpen(false);
+                      router.push("/applications");
+                    }}
+                    className="w-full border-t border-slate-100 px-4 py-3 text-center text-xs font-semibold text-blue-600 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
+                  >
+                    View Applications
+                  </button>
+                </motion.div>
+              </>
             )}
           </AnimatePresence>
         </div>
@@ -205,7 +356,6 @@ export default function TopNavbar() {
               <p className="text-xs font-bold text-slate-900 dark:text-white">
                 Student
               </p>
-
               <p className="text-[10px] text-emerald-600">Online</p>
             </div>
 
@@ -233,7 +383,7 @@ export default function TopNavbar() {
                 <button
                   onClick={() => {
                     setProfileOpen(false);
-                    window.location.href = "/student/profile";
+                    router.push("/student/profile");
                   }}
                   className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-white/5"
                 >
@@ -243,7 +393,7 @@ export default function TopNavbar() {
                 <button
                   onClick={() => {
                     setProfileOpen(false);
-                    window.location.href = "/student/settings";
+                    router.push("/student/settings");
                   }}
                   className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-white/5"
                 >
