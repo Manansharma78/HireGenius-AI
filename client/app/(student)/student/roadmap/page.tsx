@@ -1139,7 +1139,11 @@ function RoadmapPageInner() {
         const parsed = JSON.parse(saved);
 
         if (Array.isArray(parsed)) {
-          setCompleted(parsed);
+          const timeout = window.setTimeout(() => {
+            setCompleted(parsed);
+          }, 0);
+
+          return () => window.clearTimeout(timeout);
         }
       }
     } catch {
