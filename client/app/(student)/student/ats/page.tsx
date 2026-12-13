@@ -16,6 +16,39 @@ import {
 } from "lucide-react";
 
 import StudentLayout from "@/components/layouts/StudentLayout";
+import axios from "axios";
+
+interface ATSAnalysis {
+  id?: string;
+  atsScore: number;
+  matchedKeywords: string[];
+  missingKeywords: string[];
+  skillsMatch: {
+    skill: string;
+    matched: boolean;
+  }[];
+  recommendations?: string[];
+  atsRecommendations?: string[];
+  analyzedAt?: string;
+}
+
+interface ApiErrorResponse {
+  message?: string;
+}
+
+function getErrorMessage(error: unknown): string {
+  if (axios.isAxiosError<ApiErrorResponse>(error)) {
+    return (
+      error.response?.data?.message || error.message || "Something went wrong."
+    );
+  }
+
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return "Something went wrong.";
+}
 
 export default function ATSPage() {
   const [resumeFile, setResumeFile] = useState<File | null>(null);
@@ -24,7 +57,7 @@ export default function ATSPage() {
   const [resumeText, setResumeText] = useState("");
   const [jobDescription, setJobDescription] = useState("");
 
-  const [analysis, setAnalysis] = useState<any>(null);
+  const [analysis, setAnalysis] = useState<ATSAnalysis | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [loadingSaved, setLoadingSaved] = useState(true);
@@ -52,14 +85,11 @@ export default function ATSPage() {
 
           console.log("SAVED ATS ANALYSIS LOADED:", response.data.analysis);
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         // 404 simply means the student has not
         // performed an ATS scan yet.
-        if (error?.response?.status !== 404) {
-          console.error(
-            "LOAD ATS ANALYSIS FAILED:",
-            error?.response?.data || error?.message || error,
-          );
+        if (!axios.isAxiosError(error) || error.response?.status !== 404) {
+          console.error("LOAD ATS ANALYSIS FAILED:", getErrorMessage(error));
         }
       } finally {
         setLoadingSaved(false);
@@ -123,11 +153,8 @@ export default function ATSPage() {
       } else {
         setJobDescription(extractedText);
       }
-    } catch (error: any) {
-      console.error(
-        "FILE EXTRACTION ERROR:",
-        error?.response?.data || error?.message || error,
-      );
+    } catch (error: unknown) {
+      console.error("FILE EXTRACTION ERROR:", getErrorMessage(error));
 
       if (type === "resume") {
         setResumeFile(null);
@@ -137,11 +164,7 @@ export default function ATSPage() {
         setJobDescription("");
       }
 
-      setError(
-        error?.response?.data?.message ||
-          error?.message ||
-          "Unable to extract text from this file.",
-      );
+      setError(getErrorMessage(error));
     } finally {
       if (type === "resume") {
         setResumeExtracting(false);
@@ -238,26 +261,27 @@ export default function ATSPage() {
       setError("");
       setAnalysis(null);
 
-      const response = await api.post("/ats/analyze", {
-        resume: resumeText,
-        jobDescription,
-      });
+      const response = await api.post(
+        "/ats/analyze",
+        {
+          resume: resumeText,
+          jobDescription,
+        },
+        {
+          timeout: 60000,
+        },
+      );
 
       if (!response.data?.success) {
         throw new Error(response.data?.message || "ATS analysis failed");
       }
 
       setAnalysis(response.data.analysis);
-    } catch (error: any) {
-      console.error(
-        "ATS ANALYSIS FAILED:",
-        error?.response?.data || error?.message || error,
-      );
+    } catch (error: unknown) {
+      console.error("ATS ANALYSIS FAILED:", getErrorMessage(error));
 
       setError(
-        error?.response?.data?.message ||
-          error?.message ||
-          "Unable to analyze resume. Please try again.",
+        getErrorMessage(error) || "Unable to analyze resume. Please try again.",
       );
     } finally {
       setLoading(false);
@@ -634,7 +658,7 @@ export default function ATSPage() {
                 </h2>
 
                 <div className="mt-5 space-y-3">
-                  {analysis.skillsMatch?.map((item: any, index: number) => (
+                  {analysis.skillsMatch?.map((item, index) => (
                     <div
                       key={`${item.skill}-${index}`}
                       className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 dark:bg-white/5"

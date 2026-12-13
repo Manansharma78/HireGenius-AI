@@ -8,27 +8,96 @@ const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const isRetryableError = (error: any) => {
-  const status = error?.response?.status;
+interface ResumeAIAnalysis {
+  resumeScore: number;
+  strengths: string[];
+  weaknesses: string[];
+  suggestions: string[];
+  missingContent: string[];
+}
 
-  return status === 429 || status === 500 || status === 503;
+interface GeminiResponse {
+  candidates?: {
+    content?: {
+      parts?: {
+        text?: string;
+      }[];
+    };
+  }[];
+}
+
+const isRetryableError = (error: unknown): boolean => {
+  if (!axios.isAxiosError(error)) {
+    return false;
+  }
+
+  const status = error.response?.status;
+
+  return (
+    status === 429 ||
+    status === 500 ||
+    status === 503 ||
+    error.code === "ECONNABORTED" ||
+    error.code === "ETIMEDOUT"
+  );
 };
 
-export const analyzeResumeWithAI = async (resume: any) => {
+const validateAnalysis = (value: unknown): ResumeAIAnalysis => {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("Invalid Gemini response");
+  }
+
+  const parsed = value as Record<string, unknown>;
+
+  if (typeof parsed.resumeScore !== "number") {
+    throw new Error("Missing resumeScore");
+  }
+
+  if (!Array.isArray(parsed.strengths)) {
+    throw new Error("Invalid strengths");
+  }
+
+  if (!Array.isArray(parsed.weaknesses)) {
+    throw new Error("Invalid weaknesses");
+  }
+
+  if (!Array.isArray(parsed.suggestions)) {
+    throw new Error("Invalid suggestions");
+  }
+
+  if (!Array.isArray(parsed.missingContent)) {
+    throw new Error("Invalid missingContent");
+  }
+
+  const isStringArray = (items: unknown[]) =>
+    items.every((item) => typeof item === "string");
+
+  if (
+    !isStringArray(parsed.strengths) ||
+    !isStringArray(parsed.weaknesses) ||
+    !isStringArray(parsed.suggestions) ||
+    !isStringArray(parsed.missingContent)
+  ) {
+    throw new Error("Gemini returned invalid analysis items");
+  }
+
+  return {
+    resumeScore: Math.max(0, Math.min(100, Math.round(parsed.resumeScore))),
+    strengths: parsed.strengths,
+    weaknesses: parsed.weaknesses,
+    suggestions: parsed.suggestions,
+    missingContent: parsed.missingContent,
+  };
+};
+
+export const analyzeResumeWithAI = async (
+  resume: unknown,
+): Promise<ResumeAIAnalysis> => {
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY is not configured");
   }
-
-  /*
-   * =====================================================
-   * RESUME BUILDER AI
-   *
-   * ATS scoring is intentionally NOT included here.
-   * ATS analysis will be handled by the ATS Scanner.
-   * =====================================================
-   */
 
   const prompt = `
 You are an expert resume evaluator for a recruitment
@@ -128,168 +197,82 @@ Return exactly this JSON structure:
   const requestBody = {
     contents: [
       {
-        parts: [
-          {
-            text: prompt,
-          },
-        ],
+        parts: [{ text: prompt }],
       },
     ],
-
     generationConfig: {
       responseMimeType: "application/json",
     },
   };
 
-  /*
-   * =====================================================
-   * TRY GEMINI
-   * =====================================================
-   */
-
   const models = [PRIMARY_MODEL, FALLBACK_MODEL];
 
-  let lastError: any = null;
+  let lastError: unknown;
 
-  for (const model of models) {
-    /*
-     * Retry each model up to 3 times.
-     *
-     * 1st retry  -> 2 seconds
-     * 2nd retry  -> 4 seconds
-     * 3rd retry  -> 8 seconds
-     */
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
 
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        console.log(`AI RESUME ANALYSIS: ${model} attempt ${attempt + 1}/3`);
+    try {
+      console.log(`AI RESUME ANALYSIS: ${model}`);
 
-        const response = await axios.post(
-          `${GEMINI_API_URL}/${model}:generateContent`,
-          requestBody,
-          {
-            headers: {
-              "Content-Type": "application/json",
-
-              "x-goog-api-key": apiKey,
-            },
-
-            timeout: 30000,
+      const response = await axios.post<GeminiResponse>(
+        `${GEMINI_API_URL}/${model}:generateContent`,
+        requestBody,
+        {
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
           },
-        );
+          timeout: 25000,
+        },
+      );
 
-        const output =
-          response.data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      const output =
+        response.data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
 
-        if (!output) {
-          throw new Error("Gemini returned an empty response");
-        }
-
-        /*
-         * =================================================
-         * PARSE JSON
-         * =================================================
-         */
-
-        try {
-          const parsed = JSON.parse(output);
-
-          /*
-           * Basic validation so malformed AI output
-           * doesn't get saved to MongoDB.
-           */
-
-          if (typeof parsed.resumeScore !== "number") {
-            throw new Error("Missing resumeScore");
-          }
-
-          if (!Array.isArray(parsed.strengths)) {
-            throw new Error("Invalid strengths");
-          }
-
-          if (!Array.isArray(parsed.weaknesses)) {
-            throw new Error("Invalid weaknesses");
-          }
-
-          if (!Array.isArray(parsed.suggestions)) {
-            throw new Error("Invalid suggestions");
-          }
-
-          if (!Array.isArray(parsed.missingContent)) {
-            throw new Error("Invalid missingContent");
-          }
-
-          /*
-           * Keep score inside 0-100.
-           */
-
-          parsed.resumeScore = Math.max(
-            0,
-            Math.min(100, Math.round(parsed.resumeScore)),
-          );
-
-          console.log(`AI RESUME ANALYSIS SUCCESS: ${model}`);
-
-          return parsed;
-        } catch (parseError) {
-          console.error("Gemini returned invalid JSON:", output);
-
-          throw new Error("AI returned invalid analysis format");
-        }
-      } catch (error: any) {
-        lastError = error;
-
-        const status = error?.response?.status;
-
-        console.error(
-          `Gemini error (${model}, attempt ${attempt + 1}):`,
-          error?.response?.data || error?.message || error,
-        );
-
-        /*
-         * If this isn't a temporary Gemini error,
-         * don't keep retrying it.
-         */
-
-        if (!isRetryableError(error)) {
-          throw error;
-        }
-
-        /*
-         * If there are retries remaining,
-         * wait using exponential backoff.
-         */
-
-        if (attempt < 2) {
-          const delay = 2000 * Math.pow(2, attempt);
-
-          console.log(
-            `Gemini ${status || "temporary"} error. Retrying in ${
-              delay / 1000
-            } seconds...`,
-          );
-
-          await sleep(delay);
-        }
+      if (!output) {
+        throw new Error("Gemini returned an empty response");
       }
+
+      let parsed: unknown;
+
+      try {
+        parsed = JSON.parse(output);
+      } catch {
+        throw new Error("Gemini returned invalid JSON");
+      }
+
+      const analysis = validateAnalysis(parsed);
+
+      console.log(`AI RESUME ANALYSIS SUCCESS: ${model}`);
+
+      return analysis;
+    } catch (error: unknown) {
+      lastError = error;
+
+      if (axios.isAxiosError(error)) {
+        console.error(
+          `Gemini error (${model}):`,
+          error.response?.data || error.message,
+        );
+      } else if (error instanceof Error) {
+        console.error(`Gemini error (${model}):`, error.message);
+      } else {
+        console.error(`Gemini error (${model}):`, error);
+      }
+
+      // Do not retry invalid JSON or non-retryable errors.
+      if (!isRetryableError(error) || i === models.length - 1) {
+        throw error;
+      }
+
+      console.log("Primary model failed. Trying fallback model...");
+
+      await sleep(1500);
     }
-
-    /*
-     * Primary model failed after all retries.
-     *
-     * Move to fallback model.
-     */
-
-    console.warn(`Primary Gemini model ${model} failed. Trying next model...`);
   }
 
-  /*
-   * =====================================================
-   * ALL MODELS FAILED
-   * =====================================================
-   */
-
-  console.error("All Gemini resume analysis attempts failed.");
-
-  throw lastError || new Error("Unable to analyze resume");
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Unable to analyze resume");
 };

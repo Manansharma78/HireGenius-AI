@@ -24,15 +24,26 @@ export const analyzeStudentResume = async (req: AuthRequest, res: Response) => {
       });
     }
 
+    // Generate AI resume analysis
     const analysis = await analyzeResumeWithAI(resume.toObject());
+
+    // Preserve the existing ATS analysis
+    const previousAnalysis = resume.aiAnalysis;
 
     resume.aiAnalysis = {
       resumeScore: analysis.resumeScore,
-      atsScore: analysis.atsScore,
-      strengths: analysis.strengths || [],
-      weaknesses: analysis.weaknesses || [],
-      suggestions: analysis.suggestions || [],
-      missingKeywords: analysis.missingKeywords || [],
+      atsScore: previousAnalysis?.atsScore ?? 0,
+
+      strengths: analysis.strengths,
+      weaknesses: analysis.weaknesses,
+      suggestions: analysis.suggestions,
+      missingContent: analysis.missingContent,
+
+      missingKeywords: previousAnalysis?.missingKeywords ?? [],
+      matchedKeywords: previousAnalysis?.matchedKeywords ?? [],
+      skillsMatch: previousAnalysis?.skillsMatch ?? [],
+      atsRecommendations: previousAnalysis?.atsRecommendations ?? [],
+
       analyzedAt: new Date(),
     };
 
@@ -40,6 +51,7 @@ export const analyzeStudentResume = async (req: AuthRequest, res: Response) => {
 
     return res.status(200).json({
       success: true,
+      message: "Resume analyzed successfully",
       analysis: resume.aiAnalysis,
     });
   } catch (error) {

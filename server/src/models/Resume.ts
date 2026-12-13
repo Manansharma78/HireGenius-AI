@@ -85,8 +85,9 @@ export interface IResume extends Document {
     strengths: string[];
     weaknesses: string[];
     suggestions: string[];
-    missingKeywords: string[];
 
+    missingContent: string[];
+    missingKeywords: string[];
     matchedKeywords: string[];
 
     skillsMatch: {
@@ -141,6 +142,11 @@ const resumeSchema = new Schema<IResume>(
         default: [],
       },
 
+      missingContent: {
+        type: [String],
+        default: [],
+      },
+
       missingKeywords: {
         type: [String],
         default: [],
@@ -165,7 +171,6 @@ const resumeSchema = new Schema<IResume>(
             },
           },
         ],
-
         default: [],
       },
 

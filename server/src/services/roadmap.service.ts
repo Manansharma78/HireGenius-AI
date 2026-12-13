@@ -65,7 +65,7 @@ export interface GeneratedRoadmap {
 
 const apiKey = process.env.GEMINI_API_KEY;
 
-const MODEL = process.env.GEMINI_ROADMAP_MODEL || "gemini-3.6-flash";
+const MODEL = process.env.GEMINI_ROADMAP_MODEL || "gemini-3.8-flash";
 
 /* =========================================================
    HELPERS
@@ -558,208 +558,98 @@ Remember:
 The graph MUST represent actual prerequisite relationships.
 `;
 
-  /* =======================================================
-     GEMINI REQUEST
-     MODEL FALLBACK + RETRY
-  ======================================================= */
-
+  
   /*
-   * The configured model is tried first.
-   *
-   * If it returns a temporary 503/429/500/502/504,
-   * we retry it and then automatically move to another
-   * supported model.
+   * =======================================================
+   * GEMINI REQUEST
+   * BOUNDED MODEL FALLBACK
+   * =======================================================
    */
 
   const models = [
-    MODEL,
-    "gemini-3.8-flash",
-    "gemini-3.7-flash",
-    "gemini-3.5-flash",
-    "gemini-3.5-flash-lite",
-    "gemini-2.5-flash",
-  ].filter((model, index, array) => array.indexOf(model) === index);
-
-  const maxRetriesPerModel = 2;
+    ...new Set([MODEL, "gemini-3.5-flash-lite", "gemini-2.5-flash"]),
+  ];
 
   let response: Response | null = null;
   let responseText = "";
   let successfulModel = "";
 
-  try {
-    for (const model of models) {
+  for (const model of models) {
+    const controller = new AbortController();
+
+    const timeout = setTimeout(() => {
+      controller.abort();
+    }, 60000);
+
+    try {
       console.log(`🌐 Trying Gemini model: ${model}`);
 
-      let modelSucceeded = false;
+      const url =
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent` +
+        `?key=${encodeURIComponent(apiKey)}`;
 
-      for (let attempt = 0; attempt <= maxRetriesPerModel; attempt++) {
-        const controller = new AbortController();
-
-        const timeout = setTimeout(() => {
-          controller.abort();
-        }, 90000);
-
-        try {
-          console.log(
-            `🤖 ${model} attempt ${attempt + 1}/${maxRetriesPerModel + 1}`,
-          );
-
-          const url =
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent` +
-            `?key=${encodeURIComponent(apiKey)}`;
-
-          response = await fetch(url, {
-            method: "POST",
-
-            headers: {
-              "Content-Type": "application/json",
+      response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: prompt }],
             },
+          ],
+          generationConfig: {
+            maxOutputTokens: 12000,
+            responseMimeType: "application/json",
+          },
+        }),
+        signal: controller.signal,
+      });
 
-            body: JSON.stringify({
-              contents: [
-                {
-                  role: "user",
+      responseText = await response.text();
 
-                  parts: [
-                    {
-                      text: prompt,
-                    },
-                  ],
-                },
-              ],
+      if (response.ok) {
+        successfulModel = model;
 
-              generationConfig: {
-                maxOutputTokens: 12000,
-
-                responseMimeType: "application/json",
-              },
-            }),
-
-            signal: controller.signal,
-          });
-
-          responseText = await response.text();
-
-          /* ================================================
-             SUCCESS
-          ================================================= */
-
-          if (response.ok) {
-            successfulModel = model;
-            modelSucceeded = true;
-
-            console.log(`✅ Gemini request successful using ${model}`);
-
-            break;
-          }
-
-          /* ================================================
-             ERROR
-          ================================================= */
-
-          console.error(
-            `❌ Gemini ${model} HTTP ${response.status}:`,
-            responseText,
-          );
-
-          /*
-           * Temporary errors that are safe to retry.
-           */
-
-          const retryable =
-            response.status === 429 ||
-            response.status === 500 ||
-            response.status === 502 ||
-            response.status === 503 ||
-            response.status === 504;
-
-          /*
-           * Permanent error.
-           */
-          if (!retryable) {
-            throw new Error(
-              `Gemini API error ${response.status}: ${responseText}`,
-            );
-          }
-
-          /*
-           * Retry the current model.
-           */
-
-          if (attempt < maxRetriesPerModel) {
-            const delay =
-              Math.min(1000 * 2 ** attempt, 8000) +
-              Math.floor(Math.random() * 500);
-
-            console.log(
-              `⏳ ${model} temporarily unavailable. Retrying in ${delay}ms...`,
-            );
-
-            await new Promise((resolve) => setTimeout(resolve, delay));
-
-            continue;
-          }
-
-          /*
-           * Current model exhausted.
-           * Move to next model.
-           */
-
-          console.log(
-            `⚠️ ${model} unavailable after ${maxRetriesPerModel + 1} attempts.`,
-          );
-
-          console.log(`🔄 Moving to next Gemini model...`);
-        } catch (error: any) {
-          /*
-           * REQUEST TIMEOUT
-           */
-
-          if (error?.name === "AbortError") {
-            console.error(`⏱️ ${model} request timed out`);
-
-            if (attempt < maxRetriesPerModel) {
-              console.log(`⏳ Retrying ${model}...`);
-
-              continue;
-            }
-
-            console.log(`⚠️ ${model} timed out. Trying next model...`);
-
-            break;
-          }
-
-          /*
-           * Other errors should be propagated.
-           */
-
-          throw error;
-        } finally {
-          clearTimeout(timeout);
-        }
-      }
-
-      /*
-       * This model succeeded.
-       * Stop fallback process.
-       */
-
-      if (modelSucceeded) {
+        console.log(`✅ Gemini request successful using ${model}`);
         break;
       }
-    }
 
-    /* =====================================================
-       NO MODEL AVAILABLE
-    ===================================================== */
-
-    if (!response || !response.ok || !successfulModel) {
-      throw new Error(
-        "All Gemini roadmap models are currently unavailable. Please try again in a moment.",
+      console.error(
+        `❌ Gemini ${model} HTTP ${response.status}:`,
+        responseText,
       );
-    }
 
-    console.log(`🎯 Roadmap generated using: ${successfulModel}`);
+      const retryableStatuses = [429, 500, 502, 503, 504];
+
+      if (!retryableStatuses.includes(response.status)) {
+        throw new Error(
+          `Gemini API error ${response.status}: ${responseText}`,
+        );
+      }
+
+      console.log(`🔄 ${model} unavailable. Trying fallback model...`);
+    } catch (error: unknown) {
+      if (error instanceof Error && error.name === "AbortError") {
+        console.error(`⏱️ ${model} request timed out.`);
+      } else {
+        throw error;
+      }
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  if (!response || !response.ok || !successfulModel) {
+    throw new Error(
+      "Gemini roadmap generation failed. Please try again shortly.",
+    );
+  }
+
+  console.log(`🎯 Roadmap generated using: ${successfulModel}`);
+
 
     /* =====================================================
        PARSE GEMINI API RESPONSE
@@ -1134,13 +1024,8 @@ The graph MUST represent actual prerequisite relationships.
     );
 
     return roadmap;
-  } catch (error: any) {
-    if (error?.name === "AbortError") {
-      throw new Error("AI roadmap generation timed out");
-    }
+  } 
+  
+  
 
-    console.error("❌ Roadmap service error:", error?.message || error);
 
-    throw error;
-  }
-}

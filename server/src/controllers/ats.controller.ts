@@ -1,6 +1,6 @@
 import { Response } from "express";
 
-import Resume from "../models/Resume";
+
 import ATSAnalysis from "../models/ATSAnalysis";
 
 import { AuthRequest } from "../middleware/auth.middleware";
@@ -17,73 +17,61 @@ export const analyzeATS = async (req: AuthRequest, res: Response) => {
 
     const { resume, jobDescription } = req.body;
 
-    if (!resume) {
+    if (!resume || (typeof resume !== "string" && typeof resume !== "object")) {
       return res.status(400).json({
         success: false,
         message: "Resume is required",
       });
     }
 
-    if (!jobDescription || !jobDescription.trim()) {
+    if (typeof jobDescription !== "string" || !jobDescription.trim()) {
       return res.status(400).json({
         success: false,
         message: "Job description is required",
       });
     }
 
-    // Run ATS-specific AI analysis
+    console.log("STARTING ATS ANALYSIS...");
+
     const analysis = await analyzeResumeForATS(resume, jobDescription);
 
-    // Save this ATS scan separately.
-    // DO NOT modify Resume.aiAnalysis.
+    // Save ATS results separately.
+    // Do not modify Resume.aiAnalysis.
     const atsAnalysis = await ATSAnalysis.create({
       studentId: req.studentId,
-
       jobDescription,
-
       resumeSnapshot: resume,
-
-      atsScore: analysis.atsScore ?? 0,
-
-      matchedKeywords: analysis.matchedKeywords || [],
-
-      missingKeywords: analysis.missingKeywords || [],
-
-      skillsMatch: analysis.skillsMatch || [],
-
-      recommendations: analysis.recommendations || [],
-
+      atsScore: analysis.atsScore,
+      matchedKeywords: analysis.matchedKeywords,
+      missingKeywords: analysis.missingKeywords,
+      skillsMatch: analysis.skillsMatch,
+      recommendations: analysis.recommendations,
       analyzedAt: new Date(),
     });
 
+    console.log("ATS ANALYSIS SAVED SUCCESSFULLY");
+
     return res.status(200).json({
       success: true,
-
       analysis: {
         id: atsAnalysis._id,
-
         atsScore: atsAnalysis.atsScore,
-
         matchedKeywords: atsAnalysis.matchedKeywords,
-
         missingKeywords: atsAnalysis.missingKeywords,
-
         skillsMatch: atsAnalysis.skillsMatch,
-
         recommendations: atsAnalysis.recommendations,
-
         analyzedAt: atsAnalysis.analyzedAt,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error(
       "ATS controller error:",
-      error?.response?.data || error?.message || error,
+      error instanceof Error ? error.message : error,
     );
 
     return res.status(500).json({
       success: false,
-      message: "Unable to analyze resume",
+      message: "Unable to analyze resume. Please try again.",
     });
   }
 };
@@ -112,25 +100,21 @@ export const getLatestATS = async (req: AuthRequest, res: Response) => {
 
     return res.status(200).json({
       success: true,
-
       analysis: {
         id: latestATS._id,
-
         atsScore: latestATS.atsScore,
-
         matchedKeywords: latestATS.matchedKeywords,
-
         missingKeywords: latestATS.missingKeywords,
-
         skillsMatch: latestATS.skillsMatch,
-
         recommendations: latestATS.recommendations,
-
         analyzedAt: latestATS.analyzedAt,
       },
     });
-  } catch (error: any) {
-    console.error("Get latest ATS error:", error?.message || error);
+  } catch (error: unknown) {
+    console.error(
+      "Get latest ATS error:",
+      error instanceof Error ? error.message : error,
+    );
 
     return res.status(500).json({
       success: false,

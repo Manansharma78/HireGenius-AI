@@ -3,12 +3,100 @@ import axios from "axios";
 const GEMINI_API_URL =
   "https://generativelanguage.googleapis.com/v1beta/models";
 
-const MODEL = "gemini-3.6-flash";
+const PRIMARY_MODEL = "gemini-3.6-flash";
+const FALLBACK_MODEL = "gemini-3.5-flash-lite";
+
+interface ATSAnalysisResult {
+  atsScore: number;
+  matchedKeywords: string[];
+  missingKeywords: string[];
+  skillsMatch: {
+    skill: string;
+    matched: boolean;
+  }[];
+  recommendations: string[];
+}
+
+interface GeminiResponse {
+  candidates?: {
+    content?: {
+      parts?: {
+        text?: string;
+      }[];
+    };
+  }[];
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const isRetryableError = (error: unknown): boolean => {
+  if (!axios.isAxiosError(error)) {
+    return false;
+  }
+
+  const status = error.response?.status;
+
+  return (
+    status === 429 ||
+    status === 500 ||
+    status === 503 ||
+    error.code === "ECONNABORTED" ||
+    error.code === "ETIMEDOUT"
+  );
+};
+
+const validateATSResult = (value: unknown): ATSAnalysisResult => {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("Invalid ATS response from Gemini");
+  }
+
+  const parsed = value as Record<string, unknown>;
+
+  if (typeof parsed.atsScore !== "number") {
+    throw new Error("Invalid ATS score");
+  }
+
+  const isStringArray = (items: unknown): items is string[] =>
+    Array.isArray(items) && items.every((item) => typeof item === "string");
+
+  if (!isStringArray(parsed.matchedKeywords)) {
+    throw new Error("Invalid matched keywords");
+  }
+
+  if (!isStringArray(parsed.missingKeywords)) {
+    throw new Error("Invalid missing keywords");
+  }
+
+  if (!isStringArray(parsed.recommendations)) {
+    throw new Error("Invalid ATS recommendations");
+  }
+
+  if (
+    !Array.isArray(parsed.skillsMatch) ||
+    !parsed.skillsMatch.every(
+      (item) =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as Record<string, unknown>).skill === "string" &&
+        typeof (item as Record<string, unknown>).matched === "boolean",
+    )
+  ) {
+    throw new Error("Invalid skills match");
+  }
+
+  return {
+    atsScore: Math.max(0, Math.min(100, Math.round(parsed.atsScore))),
+    matchedKeywords: parsed.matchedKeywords,
+    missingKeywords: parsed.missingKeywords,
+    skillsMatch: parsed.skillsMatch as ATSAnalysisResult["skillsMatch"],
+    recommendations: parsed.recommendations,
+  };
+};
 
 export const analyzeResumeForATS = async (
-  resume: any,
+  resume: unknown,
   jobDescription: string,
-) => {
+): Promise<ATSAnalysisResult> => {
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey) {
@@ -99,59 +187,84 @@ Return exactly:
 }
 `;
 
-  try {
-    const response = await axios.post(
-      `${GEMINI_API_URL}/${MODEL}:generateContent`,
+  const requestBody = {
+    contents: [
       {
-        contents: [
-          {
-            parts: [
-              {
-                text: prompt,
-              },
-            ],
-          },
-        ],
-        generationConfig: {
-          responseMimeType: "application/json",
-        },
+        parts: [{ text: prompt }],
       },
-      {
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        timeout: 30000,
-      },
-    );
+    ],
+    generationConfig: {
+      responseMimeType: "application/json",
+    },
+  };
 
-    const output =
-      response.data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+  const models = [PRIMARY_MODEL, FALLBACK_MODEL];
 
-    if (!output) {
-      throw new Error("Gemini returned an empty ATS response");
-    }
+  let lastError: unknown;
+
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
 
     try {
-      const result = JSON.parse(output);
+      console.log(`ATS ANALYSIS STARTED: ${model}`);
 
-      result.atsScore = Math.max(
-        0,
-        Math.min(100, Math.round(result.atsScore || 0)),
+      const response = await axios.post<GeminiResponse>(
+        `${GEMINI_API_URL}/${model}:generateContent`,
+        requestBody,
+        {
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          timeout: 25000,
+        },
       );
 
+      const output =
+        response.data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+
+      if (!output) {
+        throw new Error("Gemini returned an empty ATS response");
+      }
+
+      let parsed: unknown;
+
+      try {
+        parsed = JSON.parse(output);
+      } catch {
+        throw new Error("Gemini returned invalid ATS JSON");
+      }
+
+      const result = validateATSResult(parsed);
+
+      console.log(`ATS ANALYSIS SUCCESS: ${model}`);
+
       return result;
-    } catch {
-      console.error("Invalid ATS JSON:", output);
+    } catch (error: unknown) {
+      lastError = error;
 
-      throw new Error("AI returned invalid ATS analysis format");
+      if (axios.isAxiosError(error)) {
+        console.error(
+          `ATS Gemini error (${model}):`,
+          error.response?.data || error.message,
+        );
+      } else if (error instanceof Error) {
+        console.error(`ATS Gemini error (${model}):`, error.message);
+      } else {
+        console.error(`ATS Gemini error (${model}):`, error);
+      }
+
+      if (!isRetryableError(error) || i === models.length - 1) {
+        throw error;
+      }
+
+      console.log("ATS primary model failed. Trying fallback model...");
+
+      await sleep(1500);
     }
-  } catch (error: any) {
-    console.error(
-      "ATS analysis error:",
-      error?.response?.data || error?.message || error,
-    );
-
-    throw error;
   }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Unable to analyze resume for ATS");
 };

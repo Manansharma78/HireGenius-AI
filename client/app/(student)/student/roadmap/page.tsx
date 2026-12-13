@@ -1228,6 +1228,7 @@ function RoadmapPageInner() {
   ============================================================ */
 
   const generateAIRoadmap = async (requestedMode: Mode = mode) => {
+    if (aiLoading) return;
     try {
       setAiLoading(true);
 
@@ -1263,7 +1264,7 @@ function RoadmapPageInner() {
         {
           withCredentials: true,
 
-          timeout: 120000,
+          timeout: 110000,
         },
       );
 
