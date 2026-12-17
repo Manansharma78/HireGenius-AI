@@ -50,7 +50,7 @@
 - JWT
 
 **Database**
-- MongoDBc
+- MongoDB
 - Mongoose
 
 **AI**
